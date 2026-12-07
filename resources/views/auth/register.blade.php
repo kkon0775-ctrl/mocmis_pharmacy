@@ -6,280 +6,214 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ __('ចុះឈ្មោះគណនីបុគ្គលិក') }} - SmartCare HMS</title>
+    <title>{{ __('ចុះឈ្មោះគណនីថ្មី') }} - OMCMIS (ប្រព័ន្ធគ្រប់គ្រងឃ្លាំងឱសថស្ថាន)</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
 
-    <!-- Google Fonts: Kantumruy Pro & Plus Jakarta Sans -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet">
+    <!-- Theme Initialization Script -->
+    <script>
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
 
-    <!-- Vite Assets / CSS -->
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('color-theme', isDark ? 'dark' : 'light');
+            return isDark;
+        }
+    </script>
+
+    <!-- Vite Assets / CSS & Bundled JS (Alpine, Local Fonts) -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-    <!-- Alpine.js CDN for Interactivity -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>
-        [x-cloak] {
-            display: none !important;
-        }
+        body { font-family: 'Kantumruy Pro', 'Plus Jakarta Sans', system-ui, sans-serif; }
     </style>
 </head>
 
-<body
-    class="bg-slate-50 font-sans antialiased text-slate-800 min-h-screen flex items-center justify-center p-4 py-10 relative overflow-hidden selection:bg-teal-600 selection:text-white">
+<body class="bg-slate-50 dark:bg-slate-950 font-sans antialiased text-slate-800 dark:text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white relative overflow-x-hidden transition-colors duration-200"
+      x-data="{ showPass: false, showConfirm: false }">
 
-    <!-- Ambient Subtle Background Orbs -->
-    <div
-        class="absolute -top-40 -left-40 w-96 h-96 bg-teal-500/10 rounded-full blur-[120px] pointer-events-none animate-pulse-glow">
-    </div>
-    <div class="absolute -bottom-40 -right-40 w-96 h-96 bg-sky-500/10 rounded-full blur-[120px] pointer-events-none animate-pulse-glow"
-        style="animation-delay: 4s;"></div>
-    <div
-        class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-150 h-150 bg-emerald-500/5 rounded-full blur-[150px] pointer-events-none">
-    </div>
+    <!-- Ambient Subtle Background Glows -->
+    <div class="fixed top-0 left-0 w-120 h-120 bg-blue-500/10 dark:bg-blue-500/15 rounded-full blur-[140px] pointer-events-none"></div>
+    <div class="fixed bottom-0 right-0 w-120 h-120 bg-sky-500/10 dark:bg-sky-500/15 rounded-full blur-[140px] pointer-events-none"></div>
 
-    <div
-        class="w-full max-w-xl bg-white/95 backdrop-blur-xl rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xl shadow-slate-200/60 relative z-10">
-
-        <!-- Language Switcher Pill -->
-        <div class="flex items-center justify-end mb-6">
-            <div class="inline-flex p-1 bg-slate-100 rounded-full border border-slate-200/80 gap-1">
-                <a href="{{ route('lang.switch', 'km') }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all {{ app()->getLocale() === 'km' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
-                    <span>🇰🇭</span> <span>ខ្មែរ</span>
-                </a>
-                <a href="{{ route('lang.switch', 'en') }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all {{ app()->getLocale() === 'en' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
-                    <span>🇬🇧</span> <span>English</span>
-                </a>
-            </div>
-        </div>
-
-        <!-- Hospital Brand Header -->
-        <div class="text-center mb-8">
-            <div
-                class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-linear-to-tr from-teal-600 via-teal-700 to-teal-800 text-white font-extrabold text-3xl mb-4 shadow-lg shadow-teal-700/25 animate-float">
-                S
-            </div>
-            <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">SmartCare <span
-                    class="text-teal-600">HMS</span></h1>
-            <p class="text-xs text-slate-500 mt-1 font-medium">{{ __('ចុះឈ្មោះគណនីបុគ្គលិកមន្ទីរពេទ្យថ្មី') }}</p>
-        </div>
-
-        <!-- Validation Errors Display -->
-        @if ($errors->any())
-            <div class="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs space-y-1">
-                <div class="font-bold mb-1">{{ __('សូមពិនិត្យកំហុសខាងក្រោម ៖') }}</div>
-                @foreach ($errors->all() as $error)
-                    <p>• {{ $error }}</p>
-                @endforeach
-            </div>
-        @endif
-
-        <form id="register-form" method="POST" action="{{ route('register') }}" class="space-y-5">
-            @csrf
-
-            <!-- Full Name -->
-            <div>
-                <label for="name" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                    {{ __('ឈ្មោះពេញបុគ្គលិក') }} <span class="text-rose-500">*</span>
-                </label>
-                <input type="text" name="name" id="name" value="{{ old('name') }}" required autofocus
-                    placeholder="{{ __('ឧ. វេជ្ជបណ្ឌិត សុខ ចាន់ថា') }}"
-                    class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all duration-150">
-            </div>
-
-            <!-- Email Address & Phone Number -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="email" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        {{ __('អ៊ីមែល') }} <span class="text-rose-500">*</span>
-                    </label>
-                    <input type="email" name="email" id="email" value="{{ old('email') }}" required
-                        placeholder="doctor@gmail.com"
-                        class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all duration-150">
-                </div>
-
-                <div>
-                    <label for="phone_number" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        {{ __('លេខទូរស័ព្ទ') }}
-                    </label>
-                    <input type="text" name="phone_number" id="phone_number" value="{{ old('phone_number') }}"
-                        placeholder="012 333 444"
-                        class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all duration-150">
-                </div>
-            </div>
-
-            <!-- Branch & Role Selection -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="branch_id" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        {{ __('សាខាមន្ទីរពេទ្យ') }} <span class="text-rose-500">*</span>
-                    </label>
-                    <select name="branch_id" id="branch_id" required
-                        class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all duration-150">
-                        @foreach ($branches as $branch)
-                            <option value="{{ $branch->id }}"
-                                {{ old('branch_id') == $branch->id ? 'selected' : '' }}>
-                                {{ $branch->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label for="role" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        {{ __('តួនាទីបុគ្គលិក') }} <span class="text-rose-500">*</span>
-                    </label>
-                    <select name="role" id="role" required
-                        class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all duration-150">
-                        <option value="doctor" {{ old('role') == 'doctor' ? 'selected' : '' }}>
-                            {{ __('គ្រូពេទ្យ / វេជ្ជបណ្ឌិត') }}</option>
-                        <option value="nurse" {{ old('role') == 'nurse' ? 'selected' : '' }}>
-                            {{ __('គិលានុបដ្ឋាយិកា') }}</option>
-                        <option value="staff" {{ old('role') == 'staff' ? 'selected' : '' }}>
-                            {{ __('បុគ្គលិកទូទៅ / បេឡា') }}</option>
-                        <option value="admin" {{ old('role') == 'admin' ? 'selected' : '' }}>
-                            {{ __('អ្នកគ្រប់គ្រង') }}</option>
-                    </select>
-                </div>
-            </div>
-
-            <!-- Password & Confirmation with Show/Hide Open/Close Eye Toggle -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="password" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        {{ __('ពាក្យសម្ងាត់') }} <span class="text-rose-500">*</span>
-                    </label>
-                    <div x-data="{ show: false }" class="relative">
-                        <input :type="show ? 'text' : 'password'" name="password" id="password" required
-                            placeholder="••••••••"
-                            class="w-full pl-4 pr-11 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all duration-150">
-                        <button type="button" @click="show = !show"
-                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-teal-600 transition-colors focus:outline-hidden cursor-pointer"
-                            :title="show ? 'Hide password' : 'Show password'">
-                            <!-- Eye Open (when hidden) -->
-                            <svg x-show="!show" class="w-5 h-5" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                            </svg>
-                            <!-- Eye Closed / Slash (when shown) -->
-                            <svg x-show="show" class="w-5 h-5 text-teal-600" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24" x-cloak>
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858-5.908a10.04 10.04 0 013.122-.463c4.478 0 8.268 2.943 9.542 7a10.025 10.025 0 01-4.132 5.411m-6.09-3.23a3 3 0 11-4.243-4.243" />
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 3l18 18" />
-                            </svg>
-                        </button>
+    <div class="min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-8 relative z-10">
+        <div class="w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl p-6 sm:p-10 transition-colors">
+            
+            <!-- Top Header & Brand -->
+            <div class="flex items-center justify-between pb-6 border-b border-slate-100 dark:border-slate-800">
+                <a href="{{ route('home') }}" class="flex items-center gap-3">
+                    <img src="{{ asset('images/logo.png') }}" alt="Logo" class="w-10 h-10 rounded-2xl object-contain bg-slate-50 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 shadow-sm">
+                    <div>
+                        <span class="text-xl font-black text-slate-900 dark:text-white">OMCMIS</span>
+                        <p class="text-[10px] text-slate-500 dark:text-slate-400">មន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ</p>
                     </div>
-                </div>
+                </a>
 
-                <div>
-                    <label for="password_confirmation" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        {{ __('បញ្ជាក់ពាក្យសម្ងាត់') }} <span class="text-rose-500">*</span>
-                    </label>
-                    <div x-data="{ show: false }" class="relative">
-                        <input :type="show ? 'text' : 'password'" name="password_confirmation"
-                            id="password_confirmation" required placeholder="••••••••"
-                            class="w-full pl-4 pr-11 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all duration-150">
-                        <button type="button" @click="show = !show"
-                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-teal-600 transition-colors focus:outline-hidden cursor-pointer"
-                            :title="show ? 'Hide password' : 'Show password'">
-                            <!-- Eye Open (when hidden) -->
-                            <svg x-show="!show" class="w-5 h-5" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                            </svg>
-                            <!-- Eye Closed / Slash (when shown) -->
-                            <svg x-show="show" class="w-5 h-5 text-teal-600" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24" x-cloak>
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858-5.908a10.04 10.04 0 013.122-.463c4.478 0 8.268 2.943 9.542 7a10.025 10.025 0 01-4.132 5.411m-6.09-3.23a3 3 0 11-4.243-4.243" />
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 3l18 18" />
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Submit Button -->
-            <div class="pt-2">
-                <button type="submit"
-                    class="w-full py-3.5 px-4 bg-linear-to-r from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 text-white font-bold text-sm rounded-xl transition-all duration-200 shadow-lg shadow-teal-700/20 active:scale-95 cursor-pointer">
-                    {{ __('ចុះឈ្មោះគណនី និង ចូលប្រើប្រព័ន្ធ') }}
+                <button type="button" onclick="toggleDarkMode()" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <svg class="w-4 h-4 hidden dark:block text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z"/></svg>
+                    <svg class="w-4 h-4 block dark:hidden text-slate-700" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
                 </button>
             </div>
-        </form>
 
-        <!-- Login Link Footer -->
-        <div class="mt-6 pt-5 border-t border-slate-100 text-center">
-            <p class="text-xs text-slate-500">
-                {{ __('មានគណនីរួចហើយមែនទេ?') }}
-                <a href="{{ route('login') }}"
-                    class="font-bold text-teal-700 hover:text-teal-800 hover:underline ms-1">
-                    {{ __('ចូលប្រើប្រព័ន្ធ') }}
-                </a>
-            </p>
-        </div>
-    </div>
+            <div class="mt-6 mb-6">
+                <h1 class="text-2xl font-black text-slate-900 dark:text-white">
+                    {{ __('ចុះឈ្មោះគណនីបុគ្គលិកថ្មី') }}
+                </h1>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {{ __('ការចុះឈ្មោះនេះគឺសម្រាប់បុគ្គលិកផ្នែកឱសថស្ថាន និងឃ្លាំងនៃមន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ') }}
+                </p>
+            </div>
 
-    <!-- SweetAlert2 CDN & Script -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const form = document.getElementById('register-form');
-
-            // 1. Validation Error SweetAlert Modal
+            <!-- Error Alerts -->
             @if ($errors->any())
-                Swal.fire({
-                    icon: 'error',
-                    title: @json(__('មិនអាចចុះឈ្មោះបានទេ!')),
-                    html: `@foreach ($errors->all() as $error)<p class="text-sm text-slate-600 mt-1">• {{ $error }}</p>@endforeach`,
-                    confirmButtonColor: '#e11d48',
-                    confirmButtonText: @json(__('យល់ព្រម')),
-                    background: '#ffffff',
-                    color: '#1e293b',
-                    borderRadius: '1.25rem'
-                });
+                <div class="mb-5 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 text-xs space-y-1">
+                    @foreach ($errors->all() as $error)
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 shrink-0 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>{{ $error }}</span>
+                        </div>
+                    @endforeach
+                </div>
             @endif
 
-            // 2. Submit Confirmation SweetAlert Modal
-            if (form) {
-                form.addEventListener('submit', function(e) {
-                    if (!form.dataset.confirmed) {
-                        e.preventDefault();
-                        Swal.fire({
-                            title: @json(__('តើអ្នកពិតជាចង់ចុះឈ្មោះគណនីថ្មីនេះមែនទេ?')),
-                            text: @json(__('សូមពិនិត្យអ៊ីមែល និងតួនាទីបុគ្គលិកឱ្យបានត្រឹមត្រូវ!')),
-                            icon: 'question',
-                            showCancelButton: true,
-                            confirmButtonColor: '#0f766e',
-                            cancelButtonColor: '#64748b',
-                            confirmButtonText: @json(__('បាទ/ចាស, ចុះឈ្មោះ!')),
-                            cancelButtonText: @json(__('ពិនិត្យឡើងវិញ')),
-                            background: '#ffffff',
-                            color: '#1e293b',
-                            borderRadius: '1.25rem'
-                        }).then((result) => {
-                            if (result.isConfirmed) {
-                                form.dataset.confirmed = 'true';
-                                form.submit();
-                            }
-                        });
-                    }
-                });
-            }
-        });
-    </script>
-</body>
+            <!-- Register Form -->
+            <form method="POST" action="{{ route('register') }}" class="space-y-4">
+                @csrf
 
+                <!-- Full Name -->
+                <div>
+                    <label for="name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('ឈ្មោះពេញ (Full Name)') }} <span class="text-rose-500">*</span>
+                    </label>
+                    <input
+                        id="name"
+                        type="text"
+                        name="name"
+                        value="{{ old('name') }}"
+                        required
+                        autofocus
+                        placeholder="ឧ. សុខ ចិន្តា"
+                        class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                    >
+                </div>
+
+                <!-- Username & Email Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Username -->
+                    <div>
+                        <label for="username" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            {{ __('ឈ្មោះអ្នកប្រើប្រាស់ (Username)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input
+                            id="username"
+                            type="text"
+                            name="username"
+                            value="{{ old('username') }}"
+                            required
+                            placeholder="ឧ. sokh.chenda"
+                            class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                        >
+                    </div>
+
+                    <!-- Email -->
+                    <div>
+                        <label for="email" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            {{ __('អាសយដ្ឋានអ៊ីមែល (Email)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input
+                            id="email"
+                            type="email"
+                            name="email"
+                            value="{{ old('email') }}"
+                            required
+                            placeholder="name@omcmis.gov.kh"
+                            class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                        >
+                    </div>
+                </div>
+
+                <!-- Phone Number -->
+                <div>
+                    <label for="phone_number" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('លេខទូរស័ព្ទ (Phone Number)') }}
+                    </label>
+                    <input
+                        id="phone_number"
+                        type="text"
+                        name="phone_number"
+                        value="{{ old('phone_number') }}"
+                        placeholder="012 345 678"
+                        class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                    >
+                </div>
+
+                <!-- Password & Confirm Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Password -->
+                    <div>
+                        <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            {{ __('ពាក្យសម្ងាត់') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <input
+                                id="password"
+                                :type="showPass ? 'text' : 'password'"
+                                name="password"
+                                required
+                                placeholder="••••••••"
+                                class="w-full px-4 pr-10 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                            >
+                            <button type="button" @click="showPass = !showPass" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                <svg x-show="!showPass" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                <svg x-show="showPass" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Confirm Password -->
+                    <div>
+                        <label for="password_confirmation" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            {{ __('បញ្ជាក់ពាក្យសម្ងាត់') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <input
+                                id="password_confirmation"
+                                :type="showConfirm ? 'text' : 'password'"
+                                name="password_confirmation"
+                                required
+                                placeholder="••••••••"
+                                class="w-full px-4 pr-10 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                            >
+                            <button type="button" @click="showConfirm = !showConfirm" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                <svg x-show="!showConfirm" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                <svg x-show="showConfirm" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-2">
+                    <button
+                        type="submit"
+                        class="w-full py-3 px-4 rounded-xl font-bold text-sm text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.99] transition-all shadow-md shadow-blue-500/25 flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <span>{{ __('បង្កើតគណនី (Register Account)') }}</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Back to Login -->
+            <div class="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                {{ __('មានគណនីរួចហើយ?') }}
+                <a href="{{ route('login') }}" class="font-bold text-blue-600 dark:text-blue-400 hover:underline ml-1">
+                    {{ __('ចូលប្រើប្រព័ន្ធនៅទីនេះ') }}
+                </a>
+            </div>
+        </div>
+    </div>
+</body>
 </html>

@@ -1,0 +1,89 @@
+<x-app-layout>
+    <x-slot name="header">
+        <div class="flex items-center justify-between">
+            <div>
+                <a href="{{ route('categories.index') }}" class="text-xs text-blue-600 dark:text-blue-400 font-bold hover:underline mb-1 inline-flex items-center gap-1">
+                    ← ត្រឡប់ទៅប្រភេទថ្នាំ
+                </a>
+                <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                    កែប្រែប្រភេទថ្នាំ៖ {{ $category->name }}
+                </h1>
+            </div>
+        </div>
+    </x-slot>
+
+    <div class="max-w-2xl mx-auto">
+        <div class="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
+            
+            <form action="{{ route('categories.update', $category) }}" method="POST" class="space-y-5">
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <label for="name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('ឈ្មោះប្រភេទថ្នាំ (Category Name)') }} <span class="text-rose-500">*</span>
+                    </label>
+                    <input
+                        id="name"
+                        type="text"
+                        name="name"
+                        value="{{ old('name', $category->name) }}"
+                        required
+                        class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
+                    >
+                </div>
+
+                <div>
+                    <label for="code" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('កូដប្រភេទ (Category Code)') }} <span class="text-rose-500">*</span>
+                    </label>
+                    <input
+                        id="code"
+                        type="text"
+                        name="code"
+                        value="{{ old('code', $category->code) }}"
+                        required
+                        class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 font-mono"
+                    >
+                </div>
+
+                <div>
+                    <label for="status" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('ស្ថានភាព (Status)') }} <span class="text-rose-500">*</span>
+                    </label>
+                    <select
+                        id="status"
+                        name="status"
+                        required
+                        class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
+                    >
+                        <option value="active" {{ old('status', $category->status) === 'active' ? 'selected' : '' }}>សកម្ម (Active)</option>
+                        <option value="inactive" {{ old('status', $category->status) === 'inactive' ? 'selected' : '' }}>អសកម្ម (Inactive)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="description" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('ការពិពណ៌នា (Description)') }}
+                    </label>
+                    <textarea
+                        id="description"
+                        name="description"
+                        rows="3"
+                        class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
+                    >{{ old('description', $category->description) }}</textarea>
+                </div>
+
+                <div class="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
+                    <a href="{{ route('categories.index') }}" class="px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        {{ __('បោះបង់') }}
+                    </a>
+                    <button type="submit" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition-all active:scale-95">
+                        {{ __('ធ្វើបច្ចុប្បន្នភាព') }}
+                    </button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</x-app-layout>

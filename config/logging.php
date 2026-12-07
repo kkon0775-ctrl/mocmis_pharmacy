@@ -73,6 +73,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'backup' => [
+            'driver' => 'daily',
+            'path' => storage_path('backups/logs/backup.log'),
+            'level' => env('LOG_LEVEL', 'info'),
+            'days' => env('OMCMIS_BACKUP_RETENTION_DAYS', 30),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

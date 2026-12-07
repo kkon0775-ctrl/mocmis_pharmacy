@@ -2,70 +2,74 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Setting;
-use App\Models\Branch;
-use App\Models\Department;
 use Illuminate\Http\Request;
 
 class SettingController extends Controller
 {
-    /**
-     * បង្ហាញទំព័រកំណត់ប្រព័ន្ធ ( Display System Settings Page )
-     */
     public function index()
     {
         $settings = [
-            'hospital_name'          => Setting::get('hospital_name', 'មន្ទីរពេទ្យស្មាតឃែរ (SmartCare Hospital)'),
-            'hospital_phone'         => Setting::get('hospital_phone', '023 888 999 / 012 111 222'),
-            'hospital_email'         => Setting::get('hospital_email', 'info@smartcare-hospital.com'),
-            'hospital_address'       => Setting::get('hospital_address', 'មហាវិថីព្រះមុនីវង្ស រាជធានីភ្នំពេញ ព្រះរាជាណាចក្រកម្ពុជា'),
-            'emergency_contact'      => Setting::get('emergency_contact', '119 / 012 999 888'),
-            'currency_symbol'        => Setting::get('currency_symbol', '$'),
-            'exchange_rate'          => Setting::get('exchange_rate', '4100'),
-            'tax_percentage'         => Setting::get('tax_percentage', '0'),
-            'invoice_footer_note'    => Setting::get('invoice_footer_note', 'សូមអរគុណសម្រាប់ការជឿទុកចិត្តលើសេវាថែទាំសុខភាពរបស់មន្ទីរពេទ្យស្មាតឃែរ!'),
-            'enable_surgery_alerts'  => Setting::get('enable_surgery_alerts', '1'),
-            'enable_handover_alerts' => Setting::get('enable_handover_alerts', '1'),
-            'enable_equipment_alerts'=> Setting::get('enable_equipment_alerts', '1'),
+            'hospital_name_km'               => Setting::get('hospital_name_km', 'មន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ'),
+            'hospital_name_en'               => Setting::get('hospital_name_en', 'Oddar Meanchey Provincial Referral Hospital'),
+            'system_title_km'                => Setting::get('system_title_km', 'ប្រព័ន្ធគ្រប់គ្រងឃ្លាំងឱសថស្ថាន'),
+            'system_title_en'                => Setting::get('system_title_en', 'Hospital Pharmacy Warehouse Management System'),
+            'system_abbr'                    => Setting::get('system_abbr', 'OMCMIS'),
+            'hospital_address'               => Setting::get('hospital_address', 'ភូមិសំរោង សង្កាត់សំរោង ក្រុងសំរោង ខេត្តឧត្តរមានជ័យ'),
+            'hospital_phone'                 => Setting::get('hospital_phone', '065 941 114'),
+            'hospital_email'                 => Setting::get('hospital_email', 'info@omcmis.gov.kh'),
+            'low_stock_threshold'            => Setting::get('low_stock_threshold', '20'),
+            'near_expiry_days'               => Setting::get('near_expiry_days', '90'),
+            'slow_moving_days'               => Setting::get('slow_moving_days', '90'),
+            'enable_fefo_enforcement'        => Setting::get('enable_fefo_enforcement', '1'),
+            'enable_expiry_alerts'           => Setting::get('enable_expiry_alerts', '1'),
+            'require_receiving_verification' => Setting::get('require_receiving_verification', '0'),
+            'require_issuing_approval'       => Setting::get('require_issuing_approval', '0'),
+            'require_adjustment_approval'    => Setting::get('require_adjustment_approval', '0'),
+            'transfer_required_approvals'    => Setting::get('transfer_required_approvals', '1'),
+            'request_schedule_mode'          => Setting::get('request_schedule_mode', 'quarterly'),
+            'currency'                       => Setting::get('currency', 'KHR / USD'),
         ];
 
-        $branches = Branch::with('departments')->get();
-        $departments = Department::with('branch')->get();
-
-        return view('settings.index', compact('settings', 'branches', 'departments'));
+        return view('settings.index', compact('settings'));
     }
 
-    /**
-     * រក្សាទុក ឬ ធ្វើបច្ចុប្បន្នភាពការកំណត់ប្រព័ន្ធ ( Update System Settings )
-     */
     public function update(Request $request)
     {
         $validated = $request->validate([
-            'hospital_name'          => ['nullable', 'string', 'max:255'],
-            'hospital_phone'         => ['nullable', 'string', 'max:255'],
-            'hospital_email'         => ['nullable', 'email', 'max:255'],
-            'hospital_address'       => ['nullable', 'string', 'max:500'],
-            'emergency_contact'      => ['nullable', 'string', 'max:255'],
-            'currency_symbol'        => ['nullable', 'string', 'max:10'],
-            'exchange_rate'          => ['nullable', 'numeric', 'min:0'],
-            'tax_percentage'         => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'invoice_footer_note'    => ['nullable', 'string', 'max:1000'],
-            'enable_surgery_alerts'  => ['nullable', 'boolean'],
-            'enable_handover_alerts' => ['nullable', 'boolean'],
-            'enable_equipment_alerts'=> ['nullable', 'boolean'],
+            'hospital_name_km'            => ['required', 'string', 'max:255'],
+            'hospital_name_en'            => ['required', 'string', 'max:255'],
+            'system_title_km'             => ['required', 'string', 'max:255'],
+            'system_title_en'             => ['required', 'string', 'max:255'],
+            'system_abbr'                 => ['required', 'string', 'max:50'],
+            'hospital_address'            => ['nullable', 'string', 'max:500'],
+            'hospital_phone'              => ['nullable', 'string', 'max:100'],
+            'hospital_email'              => ['nullable', 'email', 'max:100'],
+            'low_stock_threshold'         => ['required', 'integer', 'min:1'],
+            'near_expiry_days'            => ['required', 'integer', 'min:1'],
+            'slow_moving_days'            => ['nullable', 'integer', 'min:1', 'max:365'],
+            'transfer_required_approvals' => ['nullable', 'integer', 'min:1', 'max:5'],
+            'request_schedule_mode'       => ['nullable', 'in:quarterly,monthly,flexible'],
+            'currency'                    => ['nullable', 'string', 'max:50'],
         ]);
 
-        // Process checkboxes that might not be sent when unchecked
-        $checkboxes = ['enable_surgery_alerts', 'enable_handover_alerts', 'enable_equipment_alerts'];
-        foreach ($checkboxes as $cb) {
-            $validated[$cb] = $request->has($cb) ? '1' : '0';
-        }
+        $validated['slow_moving_days'] = (string) ($validated['slow_moving_days'] ?? 90);
+        $validated['transfer_required_approvals'] = (string) ($validated['transfer_required_approvals'] ?? 1);
+        $validated['request_schedule_mode'] = $validated['request_schedule_mode'] ?? 'quarterly';
+        $validated['enable_fefo_enforcement'] = $request->has('enable_fefo_enforcement') ? '1' : '0';
+        $validated['enable_expiry_alerts'] = $request->has('enable_expiry_alerts') ? '1' : '0';
+        $validated['require_receiving_verification'] = $request->has('require_receiving_verification') ? '1' : '0';
+        $validated['require_issuing_approval'] = $request->has('require_issuing_approval') ? '1' : '0';
+        $validated['require_adjustment_approval'] = $request->has('require_adjustment_approval') ? '1' : '0';
 
         foreach ($validated as $key => $value) {
             Setting::set($key, $value);
         }
 
+        AuditLog::log('UPDATE_SETTINGS', 'Settings', null, null, $validated);
+
         return redirect()->route('settings.index')
-            ->with('success', 'បានធ្វើបច្ចុប្បន្នភាពការកំណត់ប្រព័ន្ធដោយជោគជ័យ!');
+            ->with('success', 'ការកំណត់ប្រព័ន្ធឃ្លាំងឱសថស្ថាន OMCMIS ត្រូវបានធ្វើបច្ចុប្បន្នភាពដោយជោគជ័យ!');
     }
 }
