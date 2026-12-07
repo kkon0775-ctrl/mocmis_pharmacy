@@ -133,7 +133,7 @@
             <div class="lg:col-span-5 relative">
                 <div class="absolute -inset-2 bg-linear-to-tr from-blue-600/25 via-sky-400/15 to-emerald-500/25 rounded-3xl blur-2xl pointer-events-none"></div>
                 <div class="relative rounded-3xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-2xl bg-slate-900">
-                    <img src="{{ asset('images/pharmacy-hero.jpg') }}" alt="OMCMIS Hospital Pharmacy Medicines"
+                    <img src="{{ asset('images/pharmacy-hero.svg') }}" alt="OMCMIS Hospital Pharmacy Medicines"
                          class="w-full h-72 sm:h-88 object-cover">
                     <div class="absolute inset-x-0 bottom-0 p-4 bg-linear-to-t from-slate-950/90 via-slate-950/50 to-transparent flex items-center justify-between gap-3">
                         <div class="flex items-center gap-2.5">
