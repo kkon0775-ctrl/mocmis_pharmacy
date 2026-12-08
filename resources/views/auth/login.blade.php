@@ -6,189 +6,308 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ __('ចូលប្រើប្រព័ន្ធ') }} - SmartCare HMS</title>
+    <title>{{ __('ចូលប្រើប្រព័ន្ធ') }} - OMCMIS (ប្រព័ន្ធគ្រប់គ្រងឃ្លាំងឱសថស្ថាន)</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
 
-    <!-- Google Fonts: Kantumruy Pro & Plus Jakarta Sans -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet">
+    <!-- Theme Initialization Script -->
+    <script>
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
 
-    <!-- Vite Assets / CSS -->
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('color-theme', isDark ? 'dark' : 'light');
+            return isDark;
+        }
+    </script>
+
+    <!-- Vite Assets / CSS & Bundled JS (Alpine, Local Fonts) -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-    <!-- Alpine.js CDN for Interactivity -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>
-        [x-cloak] {
-            display: none !important;
-        }
+        body { font-family: 'Kantumruy Pro', 'Plus Jakarta Sans', system-ui, sans-serif; }
     </style>
 </head>
 
-<body
-    class="bg-slate-50 font-sans antialiased text-slate-800 min-h-screen flex items-center justify-center p-4 relative overflow-hidden selection:bg-teal-600 selection:text-white">
+<body class="bg-slate-50 dark:bg-slate-950 font-sans antialiased text-slate-800 dark:text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white relative overflow-x-hidden transition-colors duration-200"
+      x-data="loginManager()">
 
-    <!-- Ambient Subtle Background Orbs -->
-    <div
-        class="absolute -top-40 -left-40 w-96 h-96 bg-teal-500/10 rounded-full blur-[120px] pointer-events-none animate-pulse-glow">
-    </div>
-    <div class="absolute -bottom-40 -right-40 w-96 h-96 bg-sky-500/10 rounded-full blur-[120px] pointer-events-none animate-pulse-glow"
-        style="animation-delay: 4s;"></div>
-    <div
-        class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-150 h-150 bg-emerald-500/5 rounded-full blur-[150px] pointer-events-none">
-    </div>
+    <!-- Ambient Subtle Glows in Background -->
+    <div class="fixed top-0 left-0 w-120 h-120 bg-blue-500/10 dark:bg-blue-500/15 rounded-full blur-[140px] pointer-events-none"></div>
+    <div class="fixed bottom-0 right-0 w-120 h-120 bg-sky-500/10 dark:bg-sky-500/15 rounded-full blur-[140px] pointer-events-none"></div>
 
-    <div
-        class="w-full max-w-md bg-white/95 backdrop-blur-xl rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xl shadow-slate-200/60 relative z-10">
+    <div class="min-h-screen flex flex-col lg:grid lg:grid-cols-12 relative z-10">
 
-        <!-- Language Switcher Pill -->
-        <div class="flex items-center justify-end mb-6">
-            <div class="inline-flex p-1 bg-slate-100 rounded-full border border-slate-200/80 gap-1">
-                <a href="{{ route('lang.switch', 'km') }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all {{ app()->getLocale() === 'km' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
-                    <span>🇰🇭</span> <span>ខ្មែរ</span>
+        <!-- Left Showcase Brand Panel (lg+) -->
+        <div class="hidden lg:flex lg:col-span-5 xl:col-span-6 bg-linear-to-br from-slate-950 via-blue-950 to-slate-900 border-r border-blue-500/20 p-12 flex-col justify-between relative overflow-hidden text-white">
+            <div class="absolute inset-0 bg-[radial-gradient(#3b82f6_1px,transparent_1px)] bg-size-[24px_24px] opacity-15 pointer-events-none"></div>
+
+            <!-- Top Brand Header -->
+            <div class="relative z-10 flex items-center justify-between">
+                <a href="{{ route('home') }}" class="inline-flex items-center gap-3 group">
+                    <img src="{{ asset('images/logo.png') }}" alt="OMCMIS Logo" class="w-12 h-12 rounded-2xl object-contain shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform bg-white p-1">
+                    <div>
+                        <span class="text-2xl font-black tracking-tight text-white group-hover:text-blue-300 transition-colors">OMCMIS</span>
+                        <p class="text-[11px] text-blue-300/80 font-semibold tracking-wider">មន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ</p>
+                    </div>
                 </a>
-                <a href="{{ route('lang.switch', 'en') }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all {{ app()->getLocale() === 'en' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
-                    <span>🇬🇧</span> <span>English</span>
-                </a>
+
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span>ឃ្លាំងឱសថស្ថាន ២៤/៧</span>
+                </span>
+            </div>
+
+            <!-- Center Presentation -->
+            <div class="relative z-10 my-auto py-10 space-y-6 max-w-lg">
+                <div class="space-y-3">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-blue-500/15 border border-blue-500/30 text-xs font-semibold text-blue-300">
+                        <svg class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                        </svg>
+                        <span>Hospital Pharmacy Warehouse Management System</span>
+                    </div>
+                    <h2 class="text-3xl xl:text-4xl font-extrabold text-white tracking-tight leading-snug">
+                        ប្រព័ន្ធគ្រប់គ្រងឃ្លាំងឱសថស្ថាន <br>
+                        <span class="text-transparent bg-clip-text bg-linear-to-r from-blue-400 via-sky-300 to-emerald-300">មន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ</span>
+                    </h2>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        គ្រប់គ្រងការទទួលថ្នាំចូល ការបញ្ចេញថ្នាំតាមគោលការណ៍ FEFO តាមដានលេខ Batch កាលបរិច្ឆេទផុតកំណត់ និងស្ថិតិស្តុកក្នុងឃ្លាំងបានច្បាស់លាស់ ១០០%។
+                    </p>
+                </div>
+
+                <!-- 3 Highlights -->
+                <div class="space-y-3 pt-2">
+                    <div class="p-4 rounded-2xl bg-slate-900/60 backdrop-blur-md border border-slate-800/80 flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-bold text-white">FEFO Inventory Tracking</h4>
+                            <p class="text-xs text-slate-400 mt-0.5">បញ្ចេញថ្នាំដែលជិតផុតកំណត់មុនគេ បង្ការការខូចខាតថ្នាំក្នុងឃ្លាំង។</p>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-slate-900/60 backdrop-blur-md border border-slate-800/80 flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-bold text-white">Batch & Expiration Alerts</h4>
+                            <p class="text-xs text-slate-400 mt-0.5">ជូនដំណឹងស្វ័យប្រវត្តិនូវថ្នាំជិតផុតកំណត់ ៣០, ៦០ និង ៩០ ថ្ងៃ។</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Left Info -->
+            <div class="relative z-10 pt-6 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+                <span>© {{ date('Y') }} OMCMIS. All rights reserved.</span>
+                <span>ខេត្តឧត្តរមានជ័យ</span>
             </div>
         </div>
 
-        <!-- Hospital Brand Header -->
-        <div class="text-center mb-8">
-            <div
-                class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-linear-to-tr from-teal-600 via-teal-700 to-teal-800 text-white font-extrabold text-3xl mb-4 shadow-lg shadow-teal-700/25 animate-float">
-                S
-            </div>
-            <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">SmartCare <span
-                    class="text-teal-600">HMS</span></h1>
-            <p class="text-xs text-slate-500 mt-1 font-medium">{{ __('ប្រព័ន្ធគ្រប់គ្រងមន្ទីរពេទ្យឆ្លាតវៃ') }}</p>
-        </div>
+        <!-- Right Login Form Panel -->
+        <div class="flex-1 lg:col-span-7 xl:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-white dark:bg-slate-900 transition-colors">
+            <!-- Top Controls (Theme Toggle & Home link) -->
+            <div class="flex items-center justify-between">
+                <a href="{{ route('home') }}" class="lg:hidden flex items-center gap-2.5">
+                    <img src="{{ asset('images/logo.png') }}" alt="Logo" class="w-9 h-9 rounded-xl object-contain bg-white p-0.5 shadow-sm">
+                    <span class="font-extrabold text-slate-900 dark:text-white text-base">OMCMIS</span>
+                </a>
 
-        <!-- Validation Errors -->
-        @if ($errors->any())
-            <div class="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs space-y-1">
-                @foreach ($errors->all() as $error)
-                    <p>• {{ $error }}</p>
-                @endforeach
-            </div>
-        @endif
-
-        <form id="login-form" method="POST" action="{{ route('login') }}" class="space-y-5">
-            @csrf
-
-            <!-- Email Address -->
-            <div>
-                <label for="email" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                    {{ __('អ៊ីមែលបុគ្គលិក') }}
-                </label>
-                <input type="email" name="email" id="email" value="{{ old('email') }}" required autofocus
-                    placeholder="admin@gmail.com"
-                    class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all duration-150">
-            </div>
-
-            <!-- Password with Show/Hide (Open/Close Eye Toggle) -->
-            <div>
-                <label for="password" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                    {{ __('ពាក្យសម្ងាត់') }}
-                </label>
-                <div x-data="{ show: false }" class="relative">
-                    <input :type="show ? 'text' : 'password'" name="password" id="password" required
-                        placeholder="••••••••"
-                        class="w-full pl-4 pr-11 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all duration-150">
-                    <button type="button" @click="show = !show"
-                        class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-teal-600 transition-colors focus:outline-hidden cursor-pointer"
-                        :title="show ? 'Hide password' : 'Show password'">
-                        <!-- Eye Open (when hidden) -->
-                        <svg x-show="!show" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                        </svg>
-                        <!-- Eye Closed / Slash (when shown) -->
-                        <svg x-show="show" class="w-5 h-5 text-teal-600" fill="none" stroke="currentColor"
-                            viewBox="0 0 24 24" x-cloak>
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858-5.908a10.04 10.04 0 013.122-.463c4.478 0 8.268 2.943 9.542 7a10.025 10.025 0 01-4.132 5.411m-6.09-3.23a3 3 0 11-4.243-4.243" />
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3l18 18" />
-                        </svg>
+                <div class="ml-auto flex items-center gap-2">
+                    <button type="button" onclick="toggleDarkMode()" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Toggle Dark/Light Mode">
+                        <svg class="w-4 h-4 hidden dark:block text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z"/></svg>
+                        <svg class="w-4 h-4 block dark:hidden text-slate-700" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
                     </button>
                 </div>
             </div>
 
-            <!-- Remember Me -->
-            <div class="flex items-center justify-between pt-1">
-                <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" name="remember"
-                        class="rounded border-slate-300 bg-white text-teal-600 shadow-2xs focus:ring-teal-500">
-                    <span class="ms-2 text-xs font-medium text-slate-600">{{ __('ចងចាំគណនីខ្ញុំ') }}</span>
-                </label>
+            <!-- Login Form Container -->
+            <div class="my-auto py-8 max-w-md w-full mx-auto">
+                <div class="text-center sm:text-left space-y-2 mb-8">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 mb-2">
+                        <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+                        <span>OMCMIS Portal</span>
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                        {{ __('ចូលប្រើប្រព័ន្ធ') }}
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                        {{ __('ប្រព័ន្ធគ្រប់គ្រងឃ្លាំងឱសថស្ថាន មន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ') }}
+                    </p>
+                </div>
+
+                <!-- Session Flash Alerts -->
+                @if (session('success'))
+                    <div class="mb-5 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm flex items-center gap-3">
+                        <svg class="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span>{{ session('success') }}</span>
+                    </div>
+                @endif
+
+                @if (session('info'))
+                    <div class="mb-5 p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300 text-xs sm:text-sm flex items-center gap-3">
+                        <svg class="w-5 h-5 shrink-0 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span>{{ session('info') }}</span>
+                    </div>
+                @endif
+
+                @if ($errors->any())
+                    <div class="mb-5 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 text-xs sm:text-sm space-y-1">
+                        @foreach ($errors->all() as $error)
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 shrink-0 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                <span>{{ $error }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <!-- Login Form -->
+                <form method="POST" action="{{ route('login') }}" class="space-y-5">
+                    @csrf
+
+                    <!-- Username / Email Field -->
+                    <div>
+                        <label for="login" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            {{ __('ឈ្មោះអ្នកប្រើប្រាស់ ឬ អ៊ីមែល (Username / Email)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                </svg>
+                            </div>
+                            <input
+                                id="login"
+                                type="text"
+                                name="login"
+                                x-model="loginInput"
+                                value="{{ old('login') }}"
+                                required
+                                autofocus
+                                placeholder="admin ឬ admin@omcmis.gov.kh"
+                                class="w-full pl-11 pr-4 py-3 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Password Field with Show/Hide Toggle -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                                {{ __('ពាក្យសម្ងាត់ (Password)') }} <span class="text-rose-500">*</span>
+                            </label>
+                            <a href="#" @click.prevent="showForgotNotice()" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                                {{ __('ភ្លេចពាក្យសម្ងាត់?') }}
+                            </a>
+                        </div>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                </svg>
+                            </div>
+                            <input
+                                id="password"
+                                :type="showPassword ? 'text' : 'password'"
+                                name="password"
+                                x-model="passwordInput"
+                                required
+                                placeholder="••••••••"
+                                class="w-full pl-11 pr-11 py-3 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                            >
+                            <button
+                                type="button"
+                                @click="showPassword = !showPassword"
+                                class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors focus:outline-none"
+                                title="Show / Hide Password"
+                            >
+                                <svg x-show="!showPassword" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                                <svg x-show="showPassword" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Remember Me -->
+                    <div class="flex items-center justify-between">
+                        <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                            <input type="checkbox" name="remember" class="w-4 h-4 rounded-md border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500/30">
+                            <span class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">{{ __('ចងចាំការចូលប្រើ (Remember Me)') }}</span>
+                        </label>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button
+                        type="submit"
+                        class="w-full py-3.5 px-4 rounded-xl font-bold text-sm text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.99] transition-all shadow-md shadow-blue-500/25 flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <span>{{ __('ចូលប្រើប្រព័ន្ធ (Sign In)') }}</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                    </button>
+                </form>
+
+                <!-- Demo Account Quick Login Helpers (Local Environment Only) -->
+                @if(app()->isLocal())
+                <div class="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800">
+                    <p class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-3 flex items-center justify-between">
+                        <span>{{ __('គណនីគំរូសម្រាប់តេស្ត (Demo Accounts):') }}</span>
+                        <span class="text-[10px] text-blue-500 font-semibold cursor-default">{{ __('ចុចលើឈ្មោះដើម្បី Auto-fill') }}</span>
+                    </p>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button type="button" @click="fillDemo('admin', 'Password@123')" class="p-2.5 text-left rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-500/50 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 transition-all text-xs">
+                            <div class="font-bold text-slate-900 dark:text-white">Admin</div>
+                            <div class="text-[10px] text-slate-500">Full Access</div>
+                        </button>
+                    </div>
+                </div>
+                @endif
+
+                <!-- Link to Register -->
+                <div class="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                    {{ __('មិនទាន់មានគណនីបុគ្គលិក?') }}
+                    <a href="{{ route('register') }}" class="font-bold text-blue-600 dark:text-blue-400 hover:underline ml-1">
+                        {{ __('ចុះឈ្មោះគណនីថ្មីនៅទីនេះ') }}
+                    </a>
+                </div>
             </div>
 
-            <!-- Submit Button -->
-            <div class="pt-2">
-                <button type="submit"
-                    class="w-full py-3.5 px-4 bg-linear-to-r from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 text-white font-bold text-sm rounded-xl transition-all duration-200 shadow-lg shadow-teal-700/20 active:scale-95 cursor-pointer">
-                    {{ __('ចូលប្រើប្រព័ន្ធ') }}
-                </button>
+            <!-- Footer -->
+            <div class="text-center text-xs text-slate-400 pt-6 border-t border-slate-100 dark:border-slate-800/80">
+                OMCMIS — Oddar Meanchey Referral Hospital Pharmacy Warehouse
             </div>
-        </form>
-
-        <!-- Register Option -->
-        <div class="mt-6 pt-5 border-t border-slate-100 text-center">
-            <p class="text-xs text-slate-500">
-                {{ __('មិនទាន់មានគណនីមែនទេ?') }}
-                <a href="{{ route('register') }}"
-                    class="font-bold text-teal-700 hover:text-teal-800 hover:underline ms-1">
-                    {{ __('ចុះឈ្មោះគណនីថ្មី') }}
-                </a>
-            </p>
         </div>
     </div>
 
-    <!-- SweetAlert2 CDN & Script -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const form = document.getElementById('login-form');
-
-            // 1. Validation Error SweetAlert Modal
-            @if ($errors->any())
-                Swal.fire({
-                    icon: 'error',
-                    title: @json(__('មិនអាចចូលប្រើប្រព័ន្ធបានទេ!')),
-                    html: `@foreach ($errors->all() as $error)<p class="text-sm text-slate-600 mt-1">• {{ $error }}</p>@endforeach`,
-                    confirmButtonColor: '#e11d48',
-                    confirmButtonText: @json(__('យល់ព្រម')),
-                    background: '#ffffff',
-                    color: '#1e293b',
-                    borderRadius: '1.25rem'
-                });
-            @endif
-
-            // 2. Submit Loading SweetAlert
-            if (form) {
-                form.addEventListener('submit', function() {
-                    Swal.fire({
-                        title: @json(__('កំពុងផ្ទៀងផ្ទាត់ទិន្នន័យ...')),
-                        text: @json(__('សូមរង់ចាំមួយភ្លែត!')),
-                        allowOutsideClick: false,
-                        showConfirmButton: false,
-                        background: '#ffffff',
-                        color: '#1e293b',
-                        borderRadius: '1.25rem',
-                        didOpen: () => {
-                            Swal.showLoading();
-                        }
-                    });
-                });
+        function loginManager() {
+            return {
+                showPassword: false,
+                loginInput: '{{ old('login', '') }}',
+                passwordInput: '',
+                fillDemo(u, p) {
+                    this.loginInput = u;
+                    this.passwordInput = p;
+                },
+                showForgotNotice() {
+                    alert('សម្រាប់បុគ្គលិកដែលភ្លេចពាក្យសម្ងាត់ សូមទាក់ទងអ្នកគ្រប់គ្រងប្រព័ន្ធ (IT Administrator) នៃមន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ ដើម្បីកំណត់ពាក្យសម្ងាត់ថ្មីឡើងវិញ។');
+                }
             }
-        });
+        }
     </script>
 </body>
-
 </html>

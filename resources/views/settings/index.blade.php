@@ -1,256 +1,280 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-                <h2 class="font-bold text-2xl text-slate-800 leading-tight tracking-tight">
-                    {{ __('ការកំណត់ប្រព័ន្ធ (System Settings)') }}
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                        <x-icon name="cog" class="w-3.5 h-3.5" /> {{ __('ម៉ូឌុលទី ១៥ (Module 15)') }}
+                    </span>
+                    <span class="text-xs text-slate-400 font-mono">OMCMIS v2.5.0</span>
+                </div>
+                <h2 class="font-black text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight mt-1 flex items-center gap-2.5">
+                    <x-icon name="cog" class="w-7 h-7 text-blue-600 dark:text-blue-400 shrink-0" /> <span>{{ __('ការកំណត់ប្រព័ន្ធឃ្លាំងឱសថស្ថាន') }}</span>
+                    <span class="text-slate-400 font-light text-xl hidden md:inline">|</span>
+                    <span class="text-sm font-semibold text-slate-500 dark:text-slate-400 hidden md:inline">Pharmacy Warehouse Settings</span>
                 </h2>
-                <p class="text-sm text-slate-500 mt-0.5">{{ __('គ្រប់គ្រងព័ត៌មានមន្ទីរពេទ្យ អត្រាប្តូរប្រាក់ វិក្កយបត្រ និងការជូនដំណឹងប្រព័ន្ធ') }}</p>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                    {{ __('កំណត់អត្តសញ្ញាណមន្ទីរពេទ្យ កម្រិតព្រមានស្តុកអប្បបរមា គោលការណ៍ FEFO និងការជូនដំណឹងផុតកំណត់') }}
+                </p>
             </div>
-            <a href="{{ route('dashboard') }}" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition-colors">
-                {{ __('ត្រឡប់ទៅ Dashboard') }}
-            </a>
         </div>
     </x-slot>
 
-    <div class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6" x-data="{ activeTab: 'general' }">
+    <div class="max-w-5xl mx-auto space-y-6">
 
-        @if (session('success'))
-        <div class="p-4 bg-teal-50 border border-teal-200 text-teal-800 rounded-2xl flex items-center gap-3 shadow-2xs">
-            <svg class="w-5 h-5 text-teal-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            <span class="text-sm font-semibold">{{ session('success') }}</span>
+        @if(session('success'))
+        <div class="p-4 bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 rounded-2xl flex items-center justify-between gap-3 shadow-sm" x-data="{ show: true }" x-show="show">
+            <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0"><x-icon name="check" class="w-4 h-4" /></span>
+                <p class="text-sm font-semibold">{{ session('success') }}</p>
+            </div>
+            <button type="button" @click="show = false" class="text-emerald-500 hover:text-emerald-800 p-1"><x-icon name="x" class="w-4 h-4" /></button>
         </div>
         @endif
 
-        <!-- Tab Navigation Navigation Bar -->
-        <div class="flex flex-wrap gap-2 border-b border-slate-200 bg-white p-2 rounded-2xl border shadow-2xs">
-            <button
-                @click="activeTab = 'general'"
-                :class="{ 'bg-teal-600 text-white shadow-md shadow-teal-600/20 font-bold': activeTab === 'general', 'text-slate-600 hover:bg-slate-100 font-medium': activeTab !== 'general' }"
-                class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm transition-all"
-            >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0h4m-4 0V11m0 0h4"/>
-                </svg>
-                <span>{{ __('ព័ត៌មានទូទៅមន្ទីរពេទ្យ') }}</span>
-            </button>
-
-            <button
-                @click="activeTab = 'financial'"
-                :class="{ 'bg-teal-600 text-white shadow-md shadow-teal-600/20 font-bold': activeTab === 'financial', 'text-slate-600 hover:bg-slate-100 font-medium': activeTab !== 'financial' }"
-                class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm transition-all"
-            >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
-                </svg>
-                <span>{{ __('វិក្កយបត្រ & ហិរញ្ញវត្ថុ') }}</span>
-            </button>
-
-            <button
-                @click="activeTab = 'notifications'"
-                :class="{ 'bg-teal-600 text-white shadow-md shadow-teal-600/20 font-bold': activeTab === 'notifications', 'text-slate-600 hover:bg-slate-100 font-medium': activeTab !== 'notifications' }"
-                class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm transition-all"
-            >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                </svg>
-                <span>{{ __('ការជូនដំណឹងប្រព័ន្ធ') }}</span>
-            </button>
-
-            <button
-                @click="activeTab = 'branches'"
-                :class="{ 'bg-teal-600 text-white shadow-md shadow-teal-600/20 font-bold': activeTab === 'branches', 'text-slate-600 hover:bg-slate-100 font-medium': activeTab !== 'branches' }"
-                class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm transition-all"
-            >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0h4m-4 0V11m0 0h4"/>
-                </svg>
-                <span>{{ __('សាខា & ផ្នែកមន្ទីរពេទ្យ') }}</span>
-            </button>
+        @if($errors->any())
+        <div class="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-300 rounded-2xl">
+            <h4 class="font-bold text-sm mb-1">សូមពិនិត្យព័ត៌មានដែលបានបញ្ចូល៖</h4>
+            <ul class="list-disc list-inside text-xs space-y-0.5">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
         </div>
+        @endif
 
-        <!-- Main Form Container -->
-        <form action="{{ route('settings.update') }}" method="POST">
+        <form action="{{ route('settings.update') }}" method="POST" class="space-y-6">
             @csrf
             @method('PUT')
 
-            <!-- Tab 1: Hospital Profile -->
-            <div x-show="activeTab === 'general'" class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 space-y-6 shadow-2xs" x-cloak>
-                <div class="border-b border-slate-100 pb-4">
-                    <h3 class="font-bold text-lg text-slate-800">{{ __('ព័ត៌មានទូទៅមន្ទីរពេទ្យ (Hospital Information)') }}</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">{{ __('ព័ត៌មាននេះនឹងត្រូវបង្ហាញលើរបាយការណ៍ និងវិក្កយបត្ររបស់មន្ទីរពេទ្យ') }}</p>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- 1. Hospital Organization Identity -->
+            <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-7 shadow-sm space-y-5">
+                <div class="border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"><x-icon name="building" class="w-5 h-5" /></span>
                     <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">{{ __('ឈ្មោះមន្ទីរពេទ្យ (Hospital Name)') }} <span class="text-rose-500">*</span></label>
-                        <input type="text" name="hospital_name" value="{{ old('hospital_name', $settings['hospital_name']) }}" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-teal-600 outline-none">
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">{{ __('លេខទូរស័ព្ទទំនាក់ទំនង (Phone Number)') }}</label>
-                        <input type="text" name="hospital_phone" value="{{ old('hospital_phone', $settings['hospital_phone']) }}" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-teal-600 outline-none">
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">{{ __('អ៊ីមែលមន្ទីរពេទ្យ (Hospital Email)') }}</label>
-                        <input type="email" name="hospital_email" value="{{ old('hospital_email', $settings['hospital_email']) }}" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-teal-600 outline-none">
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">{{ __('លេខទូរស័ព្ទសង្គ្រោះបន្ទាន់ (Emergency Line 24/7)') }}</label>
-                        <input type="text" name="emergency_contact" value="{{ old('emergency_contact', $settings['emergency_contact']) }}" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-teal-600 outline-none">
-                    </div>
-
-                    <div class="md:col-span-2">
-                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">{{ __('អាសយដ្ឋានផ្លូវការ (Official Address)') }}</label>
-                        <textarea name="hospital_address" rows="3" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-teal-600 outline-none">{{ old('hospital_address', $settings['hospital_address']) }}</textarea>
+                        <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">អត្តសញ្ញាណអង្គភាព (Hospital Identity)</h3>
+                        <p class="text-xs text-slate-500">ឈ្មោះមន្ទីរពេទ្យ ឈ្មោះប្រព័ន្ធ និងពាក្យកាត់សម្រាប់ប័ណ្ណផ្លូវការ</p>
                     </div>
                 </div>
 
-                <div class="pt-4 border-t border-slate-100 flex justify-end">
-                    <button type="submit" class="px-6 py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm rounded-xl shadow-xs transition-colors">
-                        {{ __('រក្សាទុកការកំណត់') }}
-                    </button>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('ឈ្មោះមន្ទីរពេទ្យ (ភាសាខ្មែរ)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" name="hospital_name_km" value="{{ old('hospital_name_km', $settings['hospital_name_km']) }}" required
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('ឈ្មោះមន្ទីរពេទ្យ (English)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" name="hospital_name_en" value="{{ old('hospital_name_en', $settings['hospital_name_en']) }}" required
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('ចំណងជើងប្រព័ន្ធ (ភាសាខ្មែរ)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" name="system_title_km" value="{{ old('system_title_km', $settings['system_title_km']) }}" required
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('ចំណងជើងប្រព័ន្ធ (English)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" name="system_title_en" value="{{ old('system_title_en', $settings['system_title_en']) }}" required
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('អក្សរកាត់ប្រព័ន្ធ (System Abbr)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" name="system_abbr" value="{{ old('system_abbr', $settings['system_abbr']) }}" required
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('រូបិយប័ណ្ណ (Currency)') }}
+                        </label>
+                        <input type="text" name="currency" value="{{ old('currency', $settings['currency']) }}"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('លេខទូរស័ព្ទទំនាក់ទំនង') }}
+                        </label>
+                        <input type="text" name="hospital_phone" value="{{ old('hospital_phone', $settings['hospital_phone']) }}"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('អ៊ីមែលផ្លូវការ') }}
+                        </label>
+                        <input type="email" name="hospital_email" value="{{ old('hospital_email', $settings['hospital_email']) }}"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('អាសយដ្ឋានមន្ទីរពេទ្យ') }}
+                        </label>
+                        <textarea name="hospital_address" rows="2"
+                                  class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">{{ old('hospital_address', $settings['hospital_address']) }}</textarea>
+                    </div>
                 </div>
             </div>
 
-            <!-- Tab 2: Financial & Invoice Settings -->
-            <div x-show="activeTab === 'financial'" class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 space-y-6 shadow-2xs" x-cloak>
-                <div class="border-b border-slate-100 pb-4">
-                    <h3 class="font-bold text-lg text-slate-800">{{ __('ការកំណត់វិក្កយបត្រ & ហិរញ្ញវត្ថុ (Invoice & Financial)') }}</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">{{ __('កំណត់រូបិយប័ណ្ណទូទាត់ អត្រាប្តូរប្រាក់ និងព័ត៌មានលើវិក្កយបត្រ') }}</p>
+            <!-- 2. Pharmacy Warehouse Rules & Automation -->
+            <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-7 shadow-sm space-y-5">
+                <div class="border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0"><x-icon name="bolt" class="w-5 h-5" /></span>
+                    <div>
+                        <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">គោលការណ៍ឃ្លាំង និងប្រព័ន្ធស្វ័យប្រវត្តិកម្ម</h3>
+                        <p class="text-xs text-slate-500">ការគណនា FEFO កម្រិតព្រមានស្តុក និងការជូនដំណឹងផុតកំណត់</p>
+                    </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                     <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">{{ __('រូបិយប័ណ្ណចម្បង (Currency Symbol)') }}</label>
-                        <select name="currency_symbol" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-teal-600 outline-none">
-                            <option value="$" {{ $settings['currency_symbol'] == '$' ? 'selected' : '' }}>USD ($)</option>
-                            <option value="៛" {{ $settings['currency_symbol'] == '៛' ? 'selected' : '' }}>KHR (៛)</option>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('កម្រិតស្តុកទាបស្តង់ដារ (Low Stock Threshold)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="number" name="low_stock_threshold" value="{{ old('low_stock_threshold', $settings['low_stock_threshold']) }}" min="1" required
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <p class="text-[11px] text-slate-400 mt-1">កម្រិតស្តុកលំនាំដើមពេលបង្កើតមុខថ្នាំថ្មី</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('រយៈពេលព្រមានជិតផុតកំណត់ (Near Expiry Days)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="number" name="near_expiry_days" value="{{ old('near_expiry_days', $settings['near_expiry_days']) }}" min="1" required
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <p class="text-[11px] text-slate-400 mt-1">ចំនួនថ្ងៃមុនពេលថ្នាំផុតកំណត់ដែលប្រព័ន្ធត្រូវព្រមាន (លំនាំដើម៖ ៩០ ថ្ងៃ)</p>
+                    </div>
+
+                    <!-- Toggle: Enable FEFO Enforcement -->
+                    <div class="sm:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 flex items-start justify-between gap-4">
+                        <div class="space-y-0.5">
+                            <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white block">អនុវត្តគោលការណ៍ FEFO ជាកាតព្វកិច្ច (Strict FEFO Dispatch)</span>
+                            <p class="text-xs text-slate-500">
+                                តម្រូវឱ្យជ្រើសរើសឡូត៍ថ្នាំដែលជិតផុតកំណត់ជាងគេចេញមុនគេជាស្វ័យប្រវត្តិ និងហាមឃាត់ការបញ្ចេញថ្នាំដែលផុតកំណត់ជាដាច់ខាត
+                            </p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                            <input type="checkbox" name="enable_fefo_enforcement" value="1"
+                                   {{ $settings['enable_fefo_enforcement'] == '1' ? 'checked' : '' }}
+                                   class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                        </label>
+                    </div>
+
+                    <!-- Toggle: Enable Expiry Alerts -->
+                    <div class="sm:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 flex items-start justify-between gap-4">
+                        <div class="space-y-0.5">
+                            <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white block">បើកការជូនដំណឹងលើផ្ទាំង Dashboard (Real-time Expiry Telemetry)</span>
+                            <p class="text-xs text-slate-500">
+                                បង្ហាញផ្ទាំងព្រមានបន្ទាន់លើ Dashboard សម្រាប់ថ្នាំដែលជិតផុតកំណត់ក្នុងរយៈពេល ៣០, ៦០ និង ៩០ ថ្ងៃ
+                            </p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                            <input type="checkbox" name="enable_expiry_alerts" value="1"
+                                   {{ $settings['enable_expiry_alerts'] == '1' ? 'checked' : '' }}
+                                   class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                        </label>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('រយៈពេលឱសថកកស្ទះ / ដើរយឺត (Stagnant / Slow-Moving Days)') }}
+                        </label>
+                        <input type="number" name="slow_moving_days" value="{{ old('slow_moving_days', $settings['slow_moving_days']) }}" min="1" max="365"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <p class="text-[11px] text-slate-400 mt-1">ចំនួនថ្ងៃគ្មានចលនាបញ្ចេញ សម្រាប់តាមដានឱសថកកស្ទះ ឬប្រើយឺតក្នុងឃ្លាំង</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('កាលវិភាគសំណើសុំថ្នាំ (Request Schedule)') }}
+                        </label>
+                        <select name="request_schedule_mode" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm">
+                            <option value="quarterly" {{ $settings['request_schedule_mode'] === 'quarterly' ? 'selected' : '' }}>ប្រចាំត្រីមាស (Quarterly)</option>
+                            <option value="monthly" {{ $settings['request_schedule_mode'] === 'monthly' ? 'selected' : '' }}>ប្រចាំខែ (Monthly)</option>
+                            <option value="flexible" {{ $settings['request_schedule_mode'] === 'flexible' ? 'selected' : '' }}>បត់បែនតាមតម្រូវការ (Flexible)</option>
                         </select>
                     </div>
-
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">{{ __('អត្រាប្តូរប្រាក់រៀល (1 USD = KHR)') }}</label>
-                        <input type="number" name="exchange_rate" value="{{ old('exchange_rate', $settings['exchange_rate']) }}" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:bg-white focus:border-teal-600 outline-none" placeholder="4100">
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">{{ __('ភាគរយអាករ (Tax / VAT %)') }}</label>
-                        <input type="number" step="0.1" name="tax_percentage" value="{{ old('tax_percentage', $settings['tax_percentage']) }}" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:bg-white focus:border-teal-600 outline-none" placeholder="0">
-                    </div>
-
-                    <div class="md:col-span-3">
-                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">{{ __('សារកំណត់ត្រាក្រោមវិក្កយបត្រ (Invoice Footer Note)') }}</label>
-                        <textarea name="invoice_footer_note" rows="3" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-teal-600 outline-none">{{ old('invoice_footer_note', $settings['invoice_footer_note']) }}</textarea>
-                    </div>
-                </div>
-
-                <div class="pt-4 border-t border-slate-100 flex justify-end">
-                    <button type="submit" class="px-6 py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm rounded-xl shadow-xs transition-colors">
-                        {{ __('រក្សាទុកការកំណត់') }}
-                    </button>
                 </div>
             </div>
 
-            <!-- Tab 3: System Notification Preferences -->
-            <div x-show="activeTab === 'notifications'" class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 space-y-6 shadow-2xs" x-cloak>
-                <div class="border-b border-slate-100 pb-4">
-                    <h3 class="font-bold text-lg text-slate-800">{{ __('ការកំណត់ការជូនដំណឹងប្រព័ន្ធ (Notification Preferences)') }}</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">{{ __('បើក ឬ បិទ ការជូនដំណឹងស្វ័យប្រវត្តិនានានៅលើ Top Bar') }}</p>
+            <!-- 3. Configurable Approval & Verification Procedures -->
+            <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-7 shadow-sm space-y-4">
+                <div class="border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0"><x-icon name="check" class="w-5 h-5" /></span>
+                    <div>
+                        <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">គោលការណ៍ផ្ទៀងផ្ទាត់ និងការអនុម័ត (Configurable Approvals)</h3>
+                        <p class="text-xs text-slate-500">កំណត់ជំហានផ្ទៀងផ្ទាត់ការទទួល ការអនុម័តបញ្ចេញ ការកែតម្រូវ និងចំនួនអ្នកអនុម័តការផ្ទេរឃ្លាំង</p>
+                    </div>
                 </div>
 
-                <div class="space-y-4">
-                    <label class="flex items-center justify-between p-4 bg-slate-50 border border-slate-200 rounded-2xl hover:bg-slate-100/80 transition-colors cursor-pointer">
-                        <div class="space-y-0.5">
-                            <span class="text-sm font-bold text-slate-800">{{ __('ការជូនដំណឹងកាលវិភាគវះកាត់ (Surgery Schedule Alerts)') }}</span>
-                            <p class="text-xs text-slate-500">{{ __('ជូនដំណឹងនៅពេលមានការវះកាត់ជិតដល់ម៉ោងប្រចាំថ្ងៃ') }}</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 flex items-start justify-between gap-4">
+                        <div>
+                            <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white block">តម្រូវការផ្ទៀងផ្ទាត់មុនបញ្ចូលស្តុក (Receiving Verification)</span>
+                            <p class="text-xs text-slate-500">កត់ត្រាការទទួលជា Pending Verification រង់ចាំអ្នកមានសិទ្ធិពិនិត្យផ្ទៀងផ្ទាត់បរិមាណ-ថ្ងៃផុតកំណត់មុនបូកចូលស្តុក</p>
                         </div>
-                        <input type="checkbox" name="enable_surgery_alerts" value="1" {{ $settings['enable_surgery_alerts'] == '1' ? 'checked' : '' }} class="w-5 h-5 text-teal-600 rounded-md border-slate-300 focus:ring-teal-500">
-                    </label>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                            <input type="checkbox" name="require_receiving_verification" value="1" {{ $settings['require_receiving_verification'] == '1' ? 'checked' : '' }} class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-300 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                    </div>
 
-                    <label class="flex items-center justify-between p-4 bg-slate-50 border border-slate-200 rounded-2xl hover:bg-slate-100/80 transition-colors cursor-pointer">
-                        <div class="space-y-0.5">
-                            <span class="text-sm font-bold text-slate-800">{{ __('ការជូនដំណឹងប្រគល់-ទទួលវេន (Shift Handover Alerts)') }}</span>
-                            <p class="text-xs text-slate-500">{{ __('ជូនដំណឹងនៅពេលគ្រូពេទ្យ/គិលានុបដ្ឋាយិកាផ្ញើរបាយការណ៍ប្រគល់វេន') }}</p>
+                    <div class="sm:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 flex items-start justify-between gap-4">
+                        <div>
+                            <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white block">តម្រូវការអនុម័តមុនបញ្ចេញថ្នាំ (Issuing Authorization)</span>
+                            <p class="text-xs text-slate-500">ប័ណ្ណបញ្ចេញថ្នាំត្រូវរក្សាទុកជាស្ថានភាពរង់ចាំ រហូតដល់ប្រធានឃ្លាំង ឬអ្នកគ្រប់គ្រងមានសិទ្ធិអនុម័តមុនពេលកាត់ស្តុក</p>
                         </div>
-                        <input type="checkbox" name="enable_handover_alerts" value="1" {{ $settings['enable_handover_alerts'] == '1' ? 'checked' : '' }} class="w-5 h-5 text-teal-600 rounded-md border-slate-300 focus:ring-teal-500">
-                    </label>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                            <input type="checkbox" name="require_issuing_approval" value="1" {{ $settings['require_issuing_approval'] == '1' ? 'checked' : '' }} class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-300 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                    </div>
 
-                    <label class="flex items-center justify-between p-4 bg-slate-50 border border-slate-200 rounded-2xl hover:bg-slate-100/80 transition-colors cursor-pointer">
-                        <div class="space-y-0.5">
-                            <span class="text-sm font-bold text-slate-800">{{ __('ការជូនដំណឹងឧបករណ៍ពេទ្យ (Equipment Status Alerts)') }}</span>
-                            <p class="text-xs text-slate-500">{{ __('ជូនដំណឹងនៅពេលឧបករណ៍ពេទ្យត្រូវពិនិត្យ ឬ ថែទាំ') }}</p>
+                    <div class="sm:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 flex items-start justify-between gap-4">
+                        <div>
+                            <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white block">តម្រូវការអនុម័តការកែតម្រូវស្តុក / ខូចគុណភាព (Adjustment Approval)</span>
+                            <p class="text-xs text-slate-500">តម្រូវឱ្យប្រធានឃ្លាំង ឬអ្នកគ្រប់គ្រងមានសិទ្ធិពិនិត្យ និងអនុម័តគម្លាតរាប់ស្តុក ឬថ្នាំខូចគុណភាពមុនពេលកាត់/បន្ថែមស្តុក</p>
                         </div>
-                        <input type="checkbox" name="enable_equipment_alerts" value="1" {{ $settings['enable_equipment_alerts'] == '1' ? 'checked' : '' }} class="w-5 h-5 text-teal-600 rounded-md border-slate-300 focus:ring-teal-500">
-                    </label>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                            <input type="checkbox" name="require_adjustment_approval" value="1" {{ $settings['require_adjustment_approval'] == '1' ? 'checked' : '' }} class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-300 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('ចំនួនអ្នកអនុម័តសម្រាប់ការផ្ទេររវាងឃ្លាំង (Transfer Required Approvals: 1-5)') }}
+                        </label>
+                        <input type="number" name="transfer_required_approvals" value="{{ old('transfer_required_approvals', $settings['transfer_required_approvals']) }}" min="1" max="5"
+                               class="w-full sm:w-48 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono">
+                    </div>
                 </div>
+            </div>
 
-                <div class="pt-4 border-t border-slate-100 flex justify-end">
-                    <button type="submit" class="px-6 py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm rounded-xl shadow-xs transition-colors">
-                        {{ __('រក្សាទុកការកំណត់') }}
-                    </button>
-                </div>
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button type="submit" class="w-full sm:w-auto px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-md shadow-blue-600/20 active:scale-95 transition-all">
+                    {{ __('រក្សាទុកការកំណត់ទាំងអស់') }}
+                </button>
             </div>
         </form>
-
-        <!-- Tab 4: Hospital Branches & Departments Overview -->
-        <div x-show="activeTab === 'branches'" class="space-y-6" x-cloak>
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 space-y-6 shadow-2xs">
-                <div class="border-b border-slate-100 pb-4 flex items-center justify-between">
-                    <div>
-                        <h3 class="font-bold text-lg text-slate-800">{{ __('សាខាមន្ទីរពេទ្យ (Registered Hospital Branches)') }}</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">{{ __('បញ្ជីសាខាដែលបានចុះឈ្មោះក្នុងប្រព័ន្ធ') }}</p>
-                    </div>
-                    <span class="px-3 py-1 bg-teal-50 text-teal-700 text-xs font-bold rounded-lg border border-teal-200">
-                        {{ __('សរុប') }} {{ count($branches) }} {{ __('សាខា') }}
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    @foreach($branches as $branch)
-                    <div class="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 hover:border-teal-300 transition-colors space-y-2">
-                        <div class="flex items-center justify-between">
-                            <h4 class="font-bold text-slate-800 text-base">{{ $branch->name }}</h4>
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                        </div>
-                        <p class="text-xs text-slate-600 font-mono">📍 {{ __('ទីតាំង') }}៖ {{ $branch->location }}</p>
-                        <p class="text-xs text-slate-600 font-mono">📞 {{ __('ទំនាក់ទំនង') }}៖ {{ $branch->contact_number }}</p>
-                        <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
-                            <span>{{ __('ចំនួនផ្នែក') }}៖ {{ count($branch->departments) }}</span>
-                        </div>
-                    </div>
-                    @endforeach
-                </div>
-            </div>
-
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 space-y-6 shadow-2xs">
-                <div class="border-b border-slate-100 pb-4 flex items-center justify-between">
-                    <div>
-                        <h3 class="font-bold text-lg text-slate-800">{{ __('ផ្នែកជំនាញមន្ទីរពេទ្យ (Hospital Departments)') }}</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">{{ __('បញ្ជីផ្នែក ឬ ជំនាញវេជ្ជសាស្ត្រដែលកំពុងដំណើការ') }}</p>
-                    </div>
-                    <span class="px-3 py-1 bg-teal-50 text-teal-700 text-xs font-bold rounded-lg border border-teal-200">
-                        {{ __('សរុប') }} {{ count($departments) }} {{ __('ផ្នែក') }}
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    @foreach($departments as $dept)
-                    <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-1.5">
-                        <div class="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-sm">
-                            🏥
-                        </div>
-                        <h5 class="font-bold text-slate-800 text-sm mt-2">{{ $dept->name }}</h5>
-                        <p class="text-[11px] text-slate-500 line-clamp-2">{{ $dept->description }}</p>
-                    </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
 
     </div>
 </x-app-layout>

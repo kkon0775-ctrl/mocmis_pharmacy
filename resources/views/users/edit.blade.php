@@ -1,0 +1,162 @@
+<x-app-layout>
+    <x-slot name="header">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2">
+                    <a href="{{ route('users.index') }}" class="text-xs text-blue-600 dark:text-blue-400 hover:underline">← {{ __('ត្រឡប់ទៅបញ្ជីអ្នកប្រើប្រាស់') }}</a>
+                </div>
+                <h2 class="font-black text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight mt-1 flex items-center gap-2.5">
+                    <x-icon name="pencil" class="w-6 h-6 text-amber-500 shrink-0" /> <span>{{ __('កែប្រែគណនីបុគ្គលិក') }}</span>
+                    <span class="text-slate-400 font-light text-xl hidden md:inline">|</span>
+                    <span class="text-sm font-semibold text-slate-500 dark:text-slate-400 hidden md:inline">{{ $user->name }}</span>
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                    {{ __('កែប្រែព័ត៌មានបុគ្គលិក កំណត់ពាក្យសម្ងាត់ថ្មី និងកែប្រែតួនាទីទទួលខុសត្រូវ') }}
+                </p>
+            </div>
+        </div>
+    </x-slot>
+
+    <div class="max-w-4xl mx-auto space-y-6">
+        <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-6 sm:p-8">
+            <form action="{{ route('users.update', $user) }}" method="POST" class="space-y-6">
+                @csrf
+                @method('PUT')
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <!-- Full Name -->
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('គោត្តនាម និងនាម (Full Name)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" name="name" value="{{ old('name', $user->name) }}" required
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none @error('name') border-rose-500 @enderror">
+                        @error('name')
+                        <p class="text-xs text-rose-500 mt-1 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Username -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('ឈ្មោះគណនី (Username)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" name="username" value="{{ old('username', $user->username) }}" required
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono focus:ring-2 focus:ring-violet-500 focus:outline-none @error('username') border-rose-500 @enderror">
+                        @error('username')
+                        <p class="text-xs text-rose-500 mt-1 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Email -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('អ៊ីមែល (Email Address)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="email" name="email" value="{{ old('email', $user->email) }}" required
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none @error('email') border-rose-500 @enderror">
+                        @error('email')
+                        <p class="text-xs text-rose-500 mt-1 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Phone Number -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('លេខទូរស័ព្ទ (Phone Number)') }}
+                        </label>
+                        <input type="text" name="phone_number" value="{{ old('phone_number', $user->phone_number) }}"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono focus:ring-2 focus:ring-violet-500 focus:outline-none">
+                    </div>
+
+                    <!-- Active Status -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('ស្ថានភាពដំណើរការ (Status)') }}
+                        </label>
+                        <select name="is_active" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none">
+                            <option value="1" {{ old('is_active', $user->is_active ? '1' : '0') == '1' ? 'selected' : '' }}>សកម្ម (Active)</option>
+                            <option value="0" {{ old('is_active', $user->is_active ? '1' : '0') == '0' ? 'selected' : '' }}>ផ្អាកដំណើរការ (Inactive)</option>
+                        </select>
+                    </div>
+
+                    <!-- Password (Optional on Edit) -->
+                    <div class="sm:col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">ប្តូរពាក្យសម្ងាត់ (ទុកទទេបើមិនចង់ប្តូរ)</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ពាក្យសម្ងាត់ថ្មី</label>
+                                <input type="password" name="password" placeholder="យ៉ាងតិច ៨ តួអក្សរ"
+                                       class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none @error('password') border-rose-500 @enderror">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">បញ្ជាក់ពាក្យសម្ងាត់ថ្មី</label>
+                                <input type="password" name="password_confirmation" placeholder="បញ្ចូលពាក្យសម្ងាត់ម្តងទៀត"
+                                       class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none">
+                            </div>
+                        </div>
+                        @error('password')
+                        <p class="text-xs text-rose-500 mt-1 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Role Assignment Checkboxes -->
+                    <div class="sm:col-span-2 pt-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                            {{ __('តួនាទីក្នុងប្រព័ន្ធ (Assign Roles)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        @php
+                            $userRoleIds = old('role_ids', $user->roles->pluck('id')->toArray());
+                        @endphp
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            @foreach($roles as $role)
+                            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors">
+                                <input type="checkbox" name="role_ids[]" value="{{ $role->id }}"
+                                       {{ in_array($role->id, $userRoleIds) ? 'checked' : '' }}
+                                       class="mt-1 w-4 h-4 rounded text-violet-600 focus:ring-violet-500 border-slate-300 dark:border-slate-600">
+                                <div class="text-xs">
+                                    <span class="font-bold text-slate-900 dark:text-white block">{{ $role->display_name_km }}</span>
+                                    <span class="text-[11px] text-slate-400 font-mono">{{ $role->name }}</span>
+                                    @if($role->description)
+                                    <span class="text-[10px] text-slate-500 block mt-0.5">{{ $role->description }}</span>
+                                    @endif
+                                </div>
+                            </label>
+                            @endforeach
+                        </div>
+                        @error('role_ids')
+                        <p class="text-xs text-rose-500 mt-1 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-700">
+                    @if($user->id !== auth()->id())
+                    <button type="button" onclick="document.getElementById('delete-user-form').requestSubmit();"
+                            class="px-4 py-2.5 rounded-xl bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 text-xs sm:text-sm font-bold transition-all inline-flex items-center gap-1.5">
+                        <x-icon name="trash" class="w-4 h-4" /> <span>{{ __('លុបគណនី') }}</span>
+                    </button>
+                    @else
+                    <div></div>
+                    @endif
+
+                    <div class="flex items-center gap-3">
+                        <a href="{{ route('users.index') }}" class="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold hover:bg-slate-200 transition-all">
+                            {{ __('បោះបង់') }}
+                        </a>
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold shadow-md shadow-violet-600/20 active:scale-95 transition-all">
+                            {{ __('រក្សាទុកការកែប្រែ') }}
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            @if($user->id !== auth()->id())
+            <form id="delete-user-form" action="{{ route('users.destroy', $user) }}" method="POST" class="hidden">
+                @csrf
+                @method('DELETE')
+            </form>
+            @endif
+        </div>
+    </div>
+</x-app-layout>

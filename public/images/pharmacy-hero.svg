@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-labelledby="title description">
+  <title id="title">3D pharmacy medicine illustration</title>
+  <desc id="description">A three-dimensional medicine carton, bottle, tablets and capsules for the hospital pharmacy.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#dbeafe"/>
+      <stop offset=".55" stop-color="#eff6ff"/>
+      <stop offset="1" stop-color="#d1fae5"/>
+    </linearGradient>
+    <linearGradient id="cartonFront" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dbeafe"/>
+    </linearGradient>
+    <linearGradient id="cartonSide" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="bottle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6ee7b7" stop-opacity=".96"/>
+      <stop offset=".5" stop-color="#10b981" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#047857" stop-opacity=".98"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1e40af"/>
+      <stop offset=".5" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="capsuleBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#60a5fa"/>
+      <stop offset=".45" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#1e40af"/>
+    </linearGradient>
+    <linearGradient id="capsuleRose" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fda4af"/>
+      <stop offset=".48" stop-color="#fb7185"/>
+      <stop offset="1" stop-color="#e11d48"/>
+    </linearGradient>
+    <linearGradient id="tablet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#bfdbfe"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#0f172a" flood-opacity=".2"/>
+    </filter>
+    <filter id="smallShadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#0f172a" flood-opacity=".18"/>
+    </filter>
+    <clipPath id="capsuleShape">
+      <rect width="360" height="132" rx="66"/>
+    </clipPath>
+  </defs>
+
+  <rect width="960" height="600" fill="url(#background)"/>
+  <circle cx="804" cy="102" r="152" fill="#ffffff" opacity=".42"/>
+  <circle cx="143" cy="130" r="92" fill="#bfdbfe" opacity=".48"/>
+  <path d="M0 462c175-42 328-5 468 20s300 35 492-30v148H0z" fill="#bfdbfe" opacity=".46"/>
+  <ellipse cx="506" cy="496" rx="315" ry="38" fill="#64748b" opacity=".18"/>
+
+  <g filter="url(#shadow)">
+    <path d="M246 178 292 151h176l-48 29z" fill="#eff6ff"/>
+    <path d="m420 180 48-29v276l-48 29z" fill="url(#cartonSide)"/>
+    <path d="m246 178 174 2v276l-174-7z" fill="url(#cartonFront)"/>
+    <path d="m246 178 46-27v276l-46 22z" fill="#ffffff" opacity=".4"/>
+    <path d="m273 237 119 1v126l-119-4z" fill="#ffffff" opacity=".92"/>
+    <circle cx="333" cy="286" r="29" fill="#dbeafe"/>
+    <path d="M333 266v40m-20-20h40" fill="none" stroke="#2563eb" stroke-linecap="round" stroke-width="9"/>
+    <path d="m289 333 87 1m-87 14 67 1" stroke="#93c5fd" stroke-linecap="round" stroke-width="7"/>
+    <path d="M292 160h158" stroke="#ffffff" stroke-linecap="round" stroke-width="5" opacity=".7"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <path d="M650 229h116v39c23 16 36 40 36 68v93c0 25-20 45-45 45h-98c-25 0-45-20-45-45v-93c0-28 13-52 36-68z" fill="url(#bottle)" stroke="#047857" stroke-opacity=".35" stroke-width="3"/>
+    <path d="M650 229h116v39H650z" fill="#a7f3d0" opacity=".7"/>
+    <rect x="650" y="174" width="116" height="67" rx="14" fill="url(#cap)"/>
+    <path d="M666 184v45m17-45v45m17-45v45m17-45v45m17-45v45m17-45v45" stroke="#93c5fd" stroke-width="4" opacity=".42"/>
+    <path d="M626 331c0-7 6-13 13-13h138c7 0 13 6 13 13v91c0 7-6 13-13 13H639c-7 0-13-6-13-13z" fill="#ecfdf5"/>
+    <circle cx="708" cy="365" r="21" fill="#d1fae5"/>
+    <path d="M708 352v26m-13-13h26" fill="none" stroke="#059669" stroke-linecap="round" stroke-width="7"/>
+    <path d="M655 401h107" stroke="#10b981" stroke-linecap="round" stroke-width="6" opacity=".48"/>
+  </g>
+
+  <g filter="url(#smallShadow)" transform="translate(472 161) rotate(23)">
+    <rect width="116" height="43" rx="21.5" fill="url(#tablet)"/>
+    <path d="M58 2v39" stroke="#93c5fd" stroke-width="3"/>
+    <path d="M17 10h29" stroke="#ffffff" stroke-linecap="round" stroke-width="6" opacity=".9"/>
+  </g>
+
+  <g filter="url(#shadow)" transform="translate(295 344) rotate(-17 180 66)">
+    <g clip-path="url(#capsuleShape)">
+      <rect width="360" height="132" fill="url(#capsuleBlue)"/>
+      <path d="M180 0h114a66 66 0 0 1 0 132H180z" fill="url(#capsuleRose)"/>
+      <path d="M180 3v126" stroke="#be123c" stroke-opacity=".45" stroke-width="4"/>
+      <path d="M30 21h112" stroke="#ffffff" stroke-linecap="round" stroke-width="12" opacity=".35"/>
+      <path d="M218 21h70" stroke="#ffffff" stroke-linecap="round" stroke-width="10" opacity=".32"/>
+      <path d="M24 111h120" stroke="#1e3a8a" stroke-linecap="round" stroke-width="8" opacity=".22"/>
+      <path d="M212 111h71" stroke="#9f1239" stroke-linecap="round" stroke-width="8" opacity=".2"/>
+    </g>
+    <rect width="360" height="132" rx="66" fill="none" stroke="#ffffff" stroke-opacity=".72" stroke-width="4"/>
+  </g>
+
+  <g filter="url(#smallShadow)" transform="translate(782 377) rotate(27)">
+    <rect width="92" height="36" rx="18" fill="url(#tablet)"/>
+    <path d="M46 2v32" stroke="#93c5fd" stroke-width="3"/>
+  </g>
+  <g filter="url(#smallShadow)" transform="translate(180 404) rotate(-28)">
+    <rect width="76" height="31" rx="15.5" fill="url(#tablet)"/>
+    <path d="M38 2v27" stroke="#93c5fd" stroke-width="3"/>
+  </g>
+</svg>

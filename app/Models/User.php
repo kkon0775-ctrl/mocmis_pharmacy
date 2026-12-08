@@ -5,69 +5,126 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
     protected $fillable = [
-        'branch_id',
-        'department_id',
         'name',
+        'username',
         'email',
-        'password',
-        'role',
         'phone_number',
+        'password',
         'profile_photo',
+        'is_active',
     ];
 
-    // ទំនាក់ទំនង៖ User ស្ថិតនៅសាខាណា
-    public function branch()
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected function casts(): array
     {
-        return $this->belongsTo(Branch::class);
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'is_active' => 'boolean',
+        ];
     }
 
-    // ទំនាក់ទំនង៖ User ស្ថិតនៅផ្នែកណា
-    public function department()
+    public function roles()
     {
-        return $this->belongsTo(Department::class);
+        return $this->belongsToMany(Role::class, 'role_user');
     }
 
-    // ទំនាក់ទំនង៖ គ្រូពេទ្យពិនិត្យជំងឺបានច្រើនដង
-    public function medicalRecords()
+    public function receivings()
     {
-        return $this->hasMany(MedicalRecord::class, 'doctor_id');
+        return $this->hasMany(StockReceiving::class, 'received_by');
     }
 
-    // ទំនាក់ទំនង៖ គ្រូពេទ្យវះកាត់
-    public function surgeries()
+    public function issuings()
     {
-        return $this->hasMany(Surgery::class, 'surgeon_id');
+        return $this->hasMany(StockIssuing::class, 'issued_by');
     }
 
-    // ឈ្មោះតួនាទី (Role Title Translated)
-    public function getRoleNameAttribute()
+    public function adjustments()
     {
-        return match(strtolower($this->role ?? '')) {
-            'admin' => __('អ្នកគ្រប់គ្រងប្រព័ន្ធ'),
-            'doctor' => __('វេជ្ជបណ្ឌិត / គ្រូពេទ្យ'),
-            'nurse' => __('គិលានុបដ្ឋាយិកា'),
-            'pharmacist' => __('ឱសថការី'),
-            'receptionist' => __('បុគ្គលិកទទួលភ្ញៀវ'),
-            'accountant' => __('គណនេយ្យករ'),
-            default => __('បុគ្គលិកសុខាភិបាល'),
-        };
+        return $this->hasMany(StockAdjustment::class, 'adjusted_by');
     }
 
-    // អាសយដ្ឋាន URL រូបថត Profile (ឬ Fallback Avatar ស្អាត)
-    public function getProfilePhotoUrlAttribute()
+    public function stockMovements()
     {
-        if ($this->profile_photo && \Illuminate\Support\Facades\Storage::disk('public')->exists($this->profile_photo)) {
-            return asset('storage/' . $this->profile_photo);
+        return $this->hasMany(StockMovement::class, 'user_id');
+    }
+
+    public function auditLogs()
+    {
+        return $this->hasMany(AuditLog::class, 'user_id');
+    }
+
+    public function hasRole(string|array $roles): bool
+    {
+        $this->loadMissing('roles');
+
+        if ($this->isAdmin()) {
+            return true;
         }
 
-        if (strtolower($this->role ?? '') === 'doctor') {
-            return asset('images/doctor-avatar.png');
+        $roles = (array) $roles;
+        return $this->roles->pluck('name')->intersect($roles)->isNotEmpty();
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        $this->loadMissing('roles.permissions');
+
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        foreach ($this->roles as $role) {
+            if ($role->permissions->contains('name', $permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function isAdmin(): bool
+    {
+        $this->loadMissing('roles');
+        return $this->roles->contains('name', 'admin');
+    }
+
+    public function isManager(): bool
+    {
+        return $this->hasRole(['admin', 'manager']);
+    }
+
+    public function isWarehouseStaff(): bool
+    {
+        return $this->hasRole(['admin', 'manager', 'warehouse']);
+    }
+
+    public function getRoleNamesAttribute(): string
+    {
+        return $this->roles->pluck('display_name_km')->filter()->implode(', ') 
+            ?: ($this->roles->pluck('display_name')->implode(', ') ?: 'គ្មានតួនាទី');
+    }
+
+    public function getPrimaryRoleAttribute()
+    {
+        return $this->roles->first();
+    }
+
+    public function getProfilePhotoUrlAttribute(): string
+    {
+        if ($this->profile_photo && Storage::disk('public')->exists($this->profile_photo)) {
+            return asset('storage/' . $this->profile_photo);
         }
 
         return asset('images/default-avatar.png');

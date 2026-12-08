@@ -9,25 +9,57 @@ class Setting extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['key', 'value'];
+    protected $fillable = [
+        'key',
+        'value',
+        'group',
+        'description',
+    ];
 
-    /**
-     * ទាញយកតម្លៃ Setting តាមរយ: Key (Get setting value by key with default)
-     */
-    public static function get($key, $default = null)
+    protected static array $cache = [];
+
+    public static function clearCache(): void
     {
-        $setting = static::where('key', $key)->first();
-        return ($setting && $setting->value !== null) ? $setting->value : $default;
+        self::$cache = [];
     }
 
-    /**
-     * រក្សាទុក ឬ ធ្វើបច្ចុប្បន្នភាពតម្លៃ Setting (Set or update setting key-value pair)
-     */
-    public static function set($key, $value)
+    public static function get(string $key, $default = null)
     {
-        return static::updateOrCreate(
+        if (!array_key_exists($key, self::$cache)) {
+            $setting = self::where('key', $key)->first();
+            self::$cache[$key] = $setting ? $setting->value : null;
+        }
+
+        return self::$cache[$key] ?? $default;
+    }
+
+    public static function getInt(string $key, int $default): int
+    {
+        $val = self::get($key);
+        if ($val === null || !is_numeric($val)) {
+            return $default;
+        }
+
+        return max(1, (int) $val);
+    }
+
+    public static function getBool(string $key, bool $default = true): bool
+    {
+        $val = self::get($key);
+        if ($val === null || $val === '') {
+            return $default;
+        }
+
+        return filter_var($val, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public static function set(string $key, $value, string $group = 'general', ?string $description = null)
+    {
+        self::$cache[$key] = $value;
+
+        return self::updateOrCreate(
             ['key' => $key],
-            ['value' => $value]
+            ['value' => $value, 'group' => $group, 'description' => $description]
         );
     }
 }
