@@ -13,3 +13,18 @@ if (config('backup.enabled', true)) {
         ->dailyAt((string) config('backup.schedule_time', '02:00'))
         ->withoutOverlapping();
 }
+
+Schedule::command('pharmacy:check-expiry')
+    ->dailyAt('08:00')
+    ->timezone('Asia/Phnom_Penh')
+    ->withoutOverlapping();
+
+Schedule::command('pharmacy:monthly-report')
+    ->monthlyOn(1, '08:30')
+    ->timezone('Asia/Phnom_Penh')
+    ->withoutOverlapping();
+
+Schedule::command('pharmacy:yearly-report')
+    ->yearlyOn(1, 1, '09:00')
+    ->timezone('Asia/Phnom_Penh')
+    ->withoutOverlapping();

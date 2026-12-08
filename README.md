@@ -56,3 +56,52 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## OMCMIS Telegram Pharmacy Alerts
+
+### Environment
+
+Set these variables in `.env` or the production environment dashboard:
+
+```env
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+```
+
+Use a private chat ID. Never commit the bot token or expose it in logs, views, JavaScript, or API responses.
+
+### Database migration
+
+```bash
+php artisan migrate
+```
+
+This adds `telegram_notification_logs` for idempotency and delivery history.
+
+### Commands
+
+```bash
+php artisan pharmacy:check-expiry
+php artisan pharmacy:monthly-report
+php artisan pharmacy:yearly-report
+```
+
+The expiry command checks exact 30-, 15-, 7-, 3-, and 1-day intervals plus already-expired batches. Report commands cover the previous completed month or year. Re-running them is safe because notification idempotency keys are stored in the database.
+
+### Scheduling
+
+Laravel schedules expiry checks daily at 08:00 Phnom Penh time, monthly reports on the first day at 08:30, and yearly reports on January 1 at 09:00. Tasks use `withoutOverlapping()`.
+
+On a persistent host, run Laravel's scheduler every minute:
+
+```bash
+* * * * * cd /path/to/OMCMIS && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Vercel Hobby serverless deployments do not provide a persistent Laravel scheduler or continuously running workers. The commands remain safe to invoke manually or through an external runner (for example a VPS cron, GitHub Actions runner, or hosted cron service that has secure access to the application environment), but Vercel itself should not claim to execute this schedule until an external scheduler and its database credentials have been tested.
+
+### Tests
+
+```bash
+php artisan test tests/Unit/TelegramBotServiceTest.php tests/Feature/TelegramNotificationTest.php
+```

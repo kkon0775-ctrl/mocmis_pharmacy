@@ -11,6 +11,7 @@ use App\Models\StockIssuing;
 use App\Models\StockIssuingItem;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
+use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -181,6 +182,10 @@ class StockIssuingController extends Controller
             return back()->withInput()->withErrors(['stock_error' => $e->getMessage()]);
         }
 
+        if ($issuing->status === 'completed' && $issuing->approval_status === 'approved') {
+            DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockOut($issuing->fresh()));
+        }
+
         $msg = $issuing->approval_status === 'pending'
             ? "សំណើបញ្ចេញថ្នាំ «{$issuing->issuing_number}» ត្រូវបានបង្កើត និងកំពុងរង់ចាំការអនុម័ត!"
             : "ប័ណ្ណបញ្ចេញថ្នាំ «{$issuing->issuing_number}» ត្រូវបានដំណើរការ និងកាត់ស្តុកតាមគោលការណ៍ FEFO ដោយជោគជ័យ!";
@@ -226,6 +231,8 @@ class StockIssuingController extends Controller
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockOut($issuing->fresh()));
 
         return back()->with('success', "ប័ណ្ណបញ្ចេញ «{$issuing->issuing_number}» ត្រូវបានអនុម័ត និងកាត់ស្តុកតាម FEFO រួចរាល់!");
     }

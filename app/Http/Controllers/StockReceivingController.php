@@ -12,6 +12,7 @@ use App\Models\StockReceiving;
 use App\Models\StockReceivingItem;
 use App\Models\Supplier;
 use App\Models\Warehouse;
+use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -181,6 +182,10 @@ class StockReceivingController extends Controller
             return back()->withInput()->withErrors(['receiving_error' => $e->getMessage()]);
         }
 
+        if ($receiving->status === 'completed' && $receiving->verification_status === 'verified') {
+            DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockIn($receiving->fresh()));
+        }
+
         $message = $receiving->verification_status === 'pending'
             ? "ប័ណ្ណទទួលថ្នាំ «{$receiving->receiving_number}» ត្រូវបានកត់ត្រា និងកំពុងរង់ចាំការផ្ទៀងផ្ទាត់មុនបញ្ចូលស្តុក!"
             : "ប័ណ្ណទទួលថ្នាំចូល «{$receiving->receiving_number}» ត្រូវបានកត់ត្រា និងបញ្ចូលស្តុកដោយជោគជ័យ!";
@@ -227,6 +232,8 @@ class StockReceivingController extends Controller
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockIn($receiving->fresh()));
 
         return back()->with('success', "ប័ណ្ណទទួល «{$receiving->receiving_number}» ត្រូវបានផ្ទៀងផ្ទាត់ និងបញ្ចូលក្នុងស្តុករួចរាល់!");
     }
