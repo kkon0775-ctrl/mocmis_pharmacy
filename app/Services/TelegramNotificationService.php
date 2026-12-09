@@ -105,6 +105,27 @@ class TelegramNotificationService
         }
     }
 
+    public function sendStockOutSafely(StockIssuing $issuing): void
+    {
+        try {
+            $freshIssuing = $issuing->fresh();
+            if (!$freshIssuing) {
+                Log::warning('Telegram stock-out notification skipped; issuing record was not found.', [
+                    'issuing_id' => $issuing->getKey(),
+                ]);
+
+                return;
+            }
+
+            $this->sendStockOut($freshIssuing);
+        } catch (\Throwable $exception) {
+            Log::error('Telegram stock-out notification failed after the issuing transaction committed.', [
+                'issuing_id' => $issuing->getKey(),
+                'exception' => $exception::class,
+            ]);
+        }
+    }
+
     public function sendExpiryAlert($batch, int $daysRemaining): bool
     {
         $batch->loadMissing('medicine');

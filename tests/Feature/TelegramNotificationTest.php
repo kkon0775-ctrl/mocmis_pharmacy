@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\StockIssuing;
 use App\Models\TelegramNotificationLog;
 use App\Services\TelegramNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Tests\TestCase;
 
 class TelegramNotificationTest extends TestCase
@@ -96,6 +99,25 @@ class TelegramNotificationTest extends TestCase
             'idempotency_key' => 'stock_out:456:test',
             'status' => 'sent',
         ]);
+    }
+
+    public function test_stock_out_notification_failure_is_logged_without_exception_message(): void
+    {
+        Log::shouldReceive('error')
+            ->once()
+            ->with(
+                'Telegram stock-out notification failed after the issuing transaction committed.',
+                [
+                    'issuing_id' => 456,
+                    'exception' => RuntimeException::class,
+                ]
+            );
+
+        $issuing = \Mockery::mock(StockIssuing::class)->makePartial();
+        $issuing->shouldReceive('fresh')->once()->andThrow(new RuntimeException('sensitive exception details'));
+        $issuing->shouldReceive('getKey')->andReturn(456);
+
+        app(TelegramNotificationService::class)->sendStockOutSafely($issuing);
     }
 
     public function test_monthly_report_tracks_completion_and_prevents_duplicate_messages(): void

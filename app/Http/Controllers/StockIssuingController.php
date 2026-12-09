@@ -183,7 +183,7 @@ class StockIssuingController extends Controller
         }
 
         if ($issuing->status === 'completed' && $issuing->approval_status === 'approved') {
-            DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockOut($issuing->fresh()));
+            DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockOutSafely($issuing));
         }
 
         $msg = $issuing->approval_status === 'pending'
@@ -232,7 +232,7 @@ class StockIssuingController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockOut($issuing->fresh()));
+        DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockOutSafely($issuing));
 
         return back()->with('success', "ប័ណ្ណបញ្ចេញ «{$issuing->issuing_number}» ត្រូវបានអនុម័ត និងកាត់ស្តុកតាម FEFO រួចរាល់!");
     }
