@@ -205,7 +205,8 @@
                     x-model="newCompanyName"
                     @keydown.enter.prevent="createCompany()"
                     maxlength="255"
-                    required
+                    :disabled="!companyModalOpen"
+                    :required="companyModalOpen"
                     placeholder="ឧ. ABC Pharmaceutical"
                     class="w-full h-11 px-3.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
                 >

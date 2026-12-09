@@ -133,7 +133,7 @@ class MedicineFormTest extends TestCase
             'manufacturer_id' => $company->id,
         ]);
 
-        $this->get(route('medicines.create'))
+        $createResponse = $this->get(route('medicines.create'))
             ->assertOk()
             ->assertSee('manufacturer_search')
             ->assertSee('Add New Company')
@@ -141,6 +141,12 @@ class MedicineFormTest extends TestCase
             ->assertSee('ស្កេន ឬបញ្ចូលលេខ Barcode')
             ->assertSee('USB/Bluetooth scanner')
             ->assertSee('grid-cols-1 sm:grid-cols-2');
+
+        preg_match('/<input\b[^>]*id="new_company_name"[^>]*>/s', $createResponse->getContent(), $companyNameInput);
+        $this->assertNotEmpty($companyNameInput, 'The add-company modal input should be rendered.');
+        $this->assertStringContainsString(':disabled="!companyModalOpen"', $companyNameInput[0]);
+        $this->assertStringContainsString(':required="companyModalOpen"', $companyNameInput[0]);
+        $this->assertDoesNotMatchRegularExpression('/(?<![:\w-])required(?:\s|=|>)/', $companyNameInput[0]);
 
         $this->get(route('medicines.edit', $medicine))
             ->assertOk()
