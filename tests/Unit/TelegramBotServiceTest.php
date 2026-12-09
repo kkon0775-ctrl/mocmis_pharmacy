@@ -83,4 +83,71 @@ class TelegramBotServiceTest extends TestCase
         $this->assertFalse($sent);
         Http::assertSentCount(1);
     }
+
+    public function test_does_not_retry_a_bad_request(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '-100123',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response([
+                'ok' => false,
+                'error_code' => 400,
+                'description' => 'Bad Request',
+            ], 400),
+        ]);
+
+        $this->assertFalse(app(TelegramBotService::class)->sendMessage('Hello'));
+        Http::assertSentCount(1);
+    }
+
+    public function test_retries_a_rate_limit_according_to_the_retry_after_value(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '-100123',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/*' => Http::sequence()
+                ->push([
+                    'ok' => false,
+                    'error_code' => 429,
+                    'description' => 'Too Many Requests',
+                    'parameters' => ['retry_after' => 0],
+                ], 429)
+                ->push(['ok' => true], 200),
+        ]);
+
+        $this->assertTrue(app(TelegramBotService::class)->sendMessage('Hello'));
+        Http::assertSentCount(2);
+    }
+
+    public function test_retries_a_server_error_once(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '-100123',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/*' => Http::sequence()
+                ->push(['ok' => false, 'error_code' => 500, 'description' => 'Server Error'], 500)
+                ->push(['ok' => true], 200),
+        ]);
+
+        $this->assertTrue(app(TelegramBotService::class)->sendMessage('Hello'));
+        Http::assertSentCount(2);
+    }
+
+    public function test_rejects_messages_over_telegram_limit_without_sending_them(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '-100123',
+        ]);
+        Http::fake();
+
+        $this->assertFalse(app(TelegramBotService::class)->sendMessage(str_repeat('x', 4097)));
+        Http::assertNothingSent();
+    }
 }

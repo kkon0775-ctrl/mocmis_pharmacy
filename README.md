@@ -66,9 +66,10 @@ Set these variables in `.env` or the production environment dashboard:
 ```env
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
+CRON_SECRET=
 ```
 
-Use a private chat ID. Never commit the bot token or expose it in logs, views, JavaScript, or API responses.
+Use a private chat ID. Set `CRON_SECRET` to a random value of at least 16 characters in Vercel Production. Vercel sends it as a bearer token when invoking the scheduled endpoint. Never commit secrets or expose them in logs, views, JavaScript, or API responses.
 
 ### Database migration
 
@@ -88,19 +89,26 @@ php artisan pharmacy:yearly-report
 
 The expiry command checks exact 30-, 15-, 7-, 3-, and 1-day intervals plus already-expired batches. Report commands cover the previous completed month or year. Re-running them is safe because notification idempotency keys are stored in the database.
 
+The monthly report is formatted in Khmer and includes verified receiving and approved issuing totals and counts, summaries by medicine, supplier and receiving department, month-end stock by medicine, current low/out-of-stock alerts, and expired/expiring batches grouped into 1–30, 31–60, and 61–90 day ranges. Cancelled, unverified, and unapproved transactions are excluded. Telegram messages are split below the API size limit; report-level and per-part delivery records allow failed parts to be retried without resending successful parts. If a medicine has no stock-movement snapshot, its current batch balance is used as the available fallback and identified in the report.
+
 ### Local Laragon testing
 
-Configure the environment, run migrations, and test the HTTP integration without a real Telegram message:
+Configure the environment, run migrations, build frontend assets, and run tests without sending a real Telegram message:
 
 ```bash
-php artisan test tests/Unit/TelegramBotServiceTest.php tests/Feature/TelegramNotificationTest.php
+npm ci
+npm run build
+php artisan test
 php artisan schedule:list
 ```
 
 To test real private-chat delivery locally, set valid Telegram environment variables and run one of the pharmacy commands manually.
+
+The HTTP schedule endpoint returns `503` if `CRON_SECRET` is absent or shorter than 16 characters, `401` for an invalid bearer token, and a non-success response if report generation or Telegram delivery fails.
+
 ### Scheduling
 
-Laravel schedules expiry checks daily at 08:00 Phnom Penh time, monthly reports on the first day at 08:30, and yearly reports on January 1 at 09:00. Tasks use `withoutOverlapping()`.
+Laravel schedules expiry checks daily at 08:00 Phnom Penh time, monthly reports on the first day at 08:00, and yearly reports on January 1 at 09:00. Tasks use `withoutOverlapping()`.
 
 On a persistent host, run Laravel's scheduler every minute:
 
@@ -108,7 +116,7 @@ On a persistent host, run Laravel's scheduler every minute:
 * * * * * cd /path/to/OMCMIS && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Vercel Hobby serverless deployments do not provide a persistent Laravel scheduler or continuously running workers. The commands remain safe to invoke manually or through an external runner (for example a VPS cron, GitHub Actions runner, or hosted cron service that has secure access to the application environment), but Vercel itself should not claim to execute this schedule until an external scheduler and its database credentials have been tested.
+Vercel Schedules invokes `/api/cron/monthly-pharmacy-report` on the first day of each month at 08:00 Phnom Penh time. Hobby schedules may start up to 15 minutes later. The `vercel.json` schedule activates only after a production deployment; configure the required Laravel database/application variables, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and a random `CRON_SECRET` of at least 16 characters in Vercel Production first. Vercel sends the secret as a bearer token. Do not configure a second Vercel schedule for the same report.
 
 ### Tests
 

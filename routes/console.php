@@ -21,7 +21,7 @@ Schedule::command('pharmacy:check-expiry')
     ->withoutOverlapping();
 
 Schedule::command('pharmacy:monthly-report')
-    ->monthlyOn(1, '08:30')
+    ->monthlyOn(1, '08:00')
     ->timezone('Asia/Phnom_Penh')
     ->withoutOverlapping();
 

@@ -8,6 +8,15 @@
             "runtime": "vercel-php@0.7.3"
         }
     },
+    "schedules": {
+        "monthly-pharmacy-report": {
+            "schedule": "0 8 1 * *",
+            "timezone": "Asia/Phnom_Penh",
+            "jitter": 15,
+            "path": "/api/cron/monthly-pharmacy-report",
+            "requestMethod": "GET"
+        }
+    },
     "routes": [
         {
             "src": "/build/(.*)",

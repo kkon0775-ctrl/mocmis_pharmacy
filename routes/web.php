@@ -9,6 +9,7 @@ use App\Http\Controllers\MedicineBatchController;
 use App\Http\Controllers\MedicineCategoryController;
 use App\Http\Controllers\MedicineController;
 use App\Http\Controllers\MedicineRequestController;
+use App\Http\Controllers\MonthlyPharmacyReportCronController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
@@ -40,6 +41,9 @@ Route::get('/', function () {
     }
     return view('welcome');
 })->name('home');
+
+Route::get('/api/cron/monthly-pharmacy-report', MonthlyPharmacyReportCronController::class)
+    ->name('cron.monthly-pharmacy-report');
 
 Route::middleware(['auth', 'active_user'])->group(function () {
     // 1. Dashboard (ផ្ទាំងព័ត៌មាន)

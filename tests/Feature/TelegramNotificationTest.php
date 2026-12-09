@@ -97,4 +97,93 @@ class TelegramNotificationTest extends TestCase
             'status' => 'sent',
         ]);
     }
+
+    public function test_monthly_report_tracks_completion_and_prevents_duplicate_messages(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '-100123',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        $notifications = app(TelegramNotificationService::class);
+        $this->assertTrue($notifications->sendReportOnce('2026-11', ['Part one', 'Part two']));
+        $this->assertTrue($notifications->sendReportOnce('2026-11', ['Part one', 'Part two']));
+
+        $this->assertDatabaseHas('telegram_notification_logs', [
+            'idempotency_key' => 'monthly_report:2026-11',
+            'status' => 'sent',
+        ]);
+        $this->assertDatabaseHas('telegram_notification_logs', [
+            'idempotency_key' => 'monthly_report:2026-11:part:1',
+            'status' => 'sent',
+        ]);
+        $this->assertDatabaseHas('telegram_notification_logs', [
+            'idempotency_key' => 'monthly_report:2026-11:part:2',
+            'status' => 'sent',
+        ]);
+        Http::assertSentCount(2);
+    }
+
+    public function test_monthly_report_retry_resends_only_failed_parts(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '-100123',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/*' => Http::sequence()
+                ->push(['ok' => true], 200)
+                ->push(['ok' => false, 'error_code' => 400, 'description' => 'Bad Request'], 400)
+                ->push(['ok' => true], 200),
+        ]);
+
+        $notifications = app(TelegramNotificationService::class);
+        $this->assertFalse($notifications->sendReportOnce('2026-11', ['Part one', 'Part two']));
+        $this->assertDatabaseHas('telegram_notification_logs', [
+            'idempotency_key' => 'monthly_report:2026-11',
+            'status' => 'failed',
+        ]);
+
+        $this->assertTrue($notifications->sendReportOnce('2026-11', ['Part one', 'Part two']));
+        $this->assertDatabaseHas('telegram_notification_logs', [
+            'idempotency_key' => 'monthly_report:2026-11',
+            'status' => 'sent',
+        ]);
+        Http::assertSentCount(3);
+    }
+
+    public function test_telegram_failure_status_and_safe_error_details_are_recorded(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '-100123',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response([
+                'ok' => false,
+                'error_code' => 403,
+                'description' => 'Forbidden',
+            ], 403),
+        ]);
+
+        $sent = app(TelegramNotificationService::class)->sendOnce(
+            'monthly_report',
+            'Test report',
+            null,
+            null,
+            null,
+            null,
+            'monthly_report:2026-11:part:1'
+        );
+
+        $this->assertFalse($sent);
+        $log = TelegramNotificationLog::where('idempotency_key', 'monthly_report:2026-11:part:1')->firstOrFail();
+        $this->assertSame('failed', $log->status);
+        $this->assertSame('403', $log->telegram_response_status);
+        $this->assertStringContainsString('Forbidden', $log->error_message);
+        $this->assertStringNotContainsString('test-token', $log->error_message);
+    }
 }
