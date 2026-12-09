@@ -44,7 +44,12 @@ class TelegramBotService
                     'attempt' => $attempt,
                     'status' => $response->status(),
                     'error_code' => $response->json('error_code'),
+                    'error_description' => $response->json('description'),
                 ]);
+
+                if ($response->status() >= 400 && $response->status() < 500 && $response->status() !== 429) {
+                    return false;
+                }
             } catch (ConnectionException $exception) {
                 Log::warning('Telegram connection error.', [
                     'attempt' => $attempt,

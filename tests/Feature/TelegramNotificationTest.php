@@ -61,8 +61,7 @@ class TelegramNotificationTest extends TestCase
         ]);
         Http::fake([
             'https://api.telegram.org/*' => Http::sequence()
-                ->push(['ok' => false], 400)
-                ->push(['ok' => false], 400)
+                ->push(['ok' => false, 'error_code' => 400, 'description' => 'Bad Request'], 400)
                 ->push(['ok' => true], 200),
         ]);
 

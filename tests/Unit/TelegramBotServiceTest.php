@@ -56,7 +56,7 @@ class TelegramBotServiceTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_returns_false_when_telegram_rejects_the_message(): void
+    public function test_does_not_retry_permanent_telegram_errors_and_logs_the_description(): void
     {
         config([
             'services.telegram.bot_token' => 'test-token',
@@ -65,20 +65,22 @@ class TelegramBotServiceTest extends TestCase
         Http::fake([
             'https://api.telegram.org/*' => Http::response([
                 'ok' => false,
-                'error_code' => 400,
-            ], 400),
+                'error_code' => 403,
+                'description' => 'Forbidden: bot cannot send messages to this chat',
+            ], 403),
         ]);
         Log::shouldReceive('warning')
-            ->twice()
-            ->with('Telegram send failed.', \Mockery::type('array'));
-        Log::shouldReceive('error')
             ->once()
-            ->with('Telegram send exhausted retries.', [
-                'final_status' => '400',
-            ]);
+            ->with('Telegram send failed.', \Mockery::on(
+                fn (array $context): bool =>
+                    $context['status'] === 403
+                    && $context['error_code'] === 403
+                    && $context['error_description'] === 'Forbidden: bot cannot send messages to this chat'
+            ));
 
         $sent = app(TelegramBotService::class)->sendMessage('Hello');
 
         $this->assertFalse($sent);
+        Http::assertSentCount(1);
     }
 }

@@ -16,6 +16,7 @@ use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class StockReceivingController extends Controller
@@ -183,7 +184,7 @@ class StockReceivingController extends Controller
         }
 
         if ($receiving->status === 'completed' && $receiving->verification_status === 'verified') {
-            DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockIn($receiving->fresh()));
+            $this->sendStockInNotificationAfterCommit($receiving);
         }
 
         $message = $receiving->verification_status === 'pending'
@@ -233,9 +234,32 @@ class StockReceivingController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockIn($receiving->fresh()));
+        $this->sendStockInNotificationAfterCommit($receiving);
 
         return back()->with('success', "ប័ណ្ណទទួល «{$receiving->receiving_number}» ត្រូវបានផ្ទៀងផ្ទាត់ និងបញ្ចូលក្នុងស្តុករួចរាល់!");
+    }
+
+    private function sendStockInNotificationAfterCommit(StockReceiving $receiving): void
+    {
+        DB::afterCommit(function () use ($receiving): void {
+            try {
+                $freshReceiving = $receiving->fresh();
+                if (!$freshReceiving) {
+                    Log::warning('Telegram stock-in notification skipped; receiving record was not found.', [
+                        'receiving_id' => $receiving->id,
+                    ]);
+
+                    return;
+                }
+
+                app(TelegramNotificationService::class)->sendStockIn($freshReceiving);
+            } catch (\Throwable $exception) {
+                Log::error('Telegram stock-in notification failed after the receiving transaction committed.', [
+                    'receiving_id' => $receiving->id,
+                    'exception' => $exception::class,
+                ]);
+            }
+        });
     }
 
     public function reject(Request $request, StockReceiving $receiving)
