@@ -41,7 +41,11 @@ class SupplierController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'name'           => ['required', 'string', 'max:255'],
+            'name'           => ['required', 'string', 'max:255', function ($attribute, $value, $fail) {
+                if (is_string($value) && Supplier::nameExists($value)) {
+                    $fail('ឈ្មោះក្រុមហ៊ុននេះមានក្នុងប្រព័ន្ធរួចហើយ');
+                }
+            }],
             'logo'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'code'           => ['nullable', 'string', 'max:50', 'unique:suppliers,code'],
             'contact_person' => ['nullable', 'string', 'max:255'],
@@ -107,7 +111,11 @@ class SupplierController extends Controller
     public function update(Request $request, Supplier $supplier)
     {
         $request->validate([
-            'name'           => ['required', 'string', 'max:255'],
+            'name'           => ['required', 'string', 'max:255', function ($attribute, $value, $fail) use ($supplier) {
+                if (is_string($value) && Supplier::nameExists($value, $supplier->id)) {
+                    $fail('ឈ្មោះក្រុមហ៊ុននេះមានក្នុងប្រព័ន្ធរួចហើយ');
+                }
+            }],
             'logo'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'remove_logo'    => ['nullable', 'boolean'],
             'code'           => ['required', 'string', 'max:50', 'unique:suppliers,code,' . $supplier->id],

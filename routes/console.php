@@ -11,6 +11,7 @@ Artisan::command('inspire', function () {
 if (config('backup.enabled', true)) {
     Schedule::command('omcmis:backup')
         ->dailyAt((string) config('backup.schedule_time', '02:00'))
+        ->timezone('Asia/Phnom_Penh')
         ->withoutOverlapping();
 }
 

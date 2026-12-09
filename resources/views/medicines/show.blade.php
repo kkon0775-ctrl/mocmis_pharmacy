@@ -115,6 +115,10 @@
                     <span class="font-bold text-slate-800 dark:text-slate-200">{{ $medicine->brand_name ?? '-' }}</span>
                 </div>
                 <div>
+                    <span class="text-slate-400 block text-[11px]">ក្រុមហ៊ុនផលិត / អ្នកផ្គត់ផ្គង់៖</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200">{{ $medicine->manufacturer?->name ?? '-' }}</span>
+                </div>
+                <div>
                     <span class="text-slate-400 block text-[11px]">ទម្រង់ & កម្រិត៖</span>
                     <span class="font-bold text-slate-800 dark:text-slate-200">{{ $medicine->dosage_form ?? '-' }} {{ $medicine->strength ?? '' }}</span>
                 </div>

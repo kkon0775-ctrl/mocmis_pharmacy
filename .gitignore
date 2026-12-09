@@ -25,3 +25,10 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+/database/demo.sqlite
+/.env.localdemo
+/storage/backups/
+/.agents/skills/gravitas/
+
+.vercel
+.env*

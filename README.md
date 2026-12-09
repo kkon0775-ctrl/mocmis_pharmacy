@@ -88,6 +88,16 @@ php artisan pharmacy:yearly-report
 
 The expiry command checks exact 30-, 15-, 7-, 3-, and 1-day intervals plus already-expired batches. Report commands cover the previous completed month or year. Re-running them is safe because notification idempotency keys are stored in the database.
 
+### Local Laragon testing
+
+Configure the environment, run migrations, and test the HTTP integration without a real Telegram message:
+
+```bash
+php artisan test tests/Unit/TelegramBotServiceTest.php tests/Feature/TelegramNotificationTest.php
+php artisan schedule:list
+```
+
+To test real private-chat delivery locally, set valid Telegram environment variables and run one of the pharmacy commands manually.
 ### Scheduling
 
 Laravel schedules expiry checks daily at 08:00 Phnom Penh time, monthly reports on the first day at 08:30, and yearly reports on January 1 at 09:00. Tasks use `withoutOverlapping()`.
@@ -103,5 +113,5 @@ Vercel Hobby serverless deployments do not provide a persistent Laravel schedule
 ### Tests
 
 ```bash
-php artisan test tests/Unit/TelegramBotServiceTest.php tests/Feature/TelegramNotificationTest.php
+php artisan test
 ```
