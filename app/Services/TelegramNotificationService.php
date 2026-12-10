@@ -7,10 +7,14 @@ use App\Models\StockReceiving;
 use App\Models\StockMovement;
 use App\Models\TelegramNotificationLog;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class TelegramNotificationService
 {
+    private const CLAIM_LEASE_SECONDS = 120;
+
     public function __construct(private TelegramBotService $telegram) {}
 
     public function sendStockIn(StockReceiving $receiving): void
@@ -153,45 +157,122 @@ class TelegramNotificationService
         string $idempotencyKey,
         ?int $expiryInterval = null,
     ): bool {
-        $log = TelegramNotificationLog::where('idempotency_key', $idempotencyKey)->first();
+        $claim = $this->claimNotification(
+            $notificationType,
+            $medicineId,
+            $batchId,
+            $relatedTransactionType,
+            $relatedTransactionId,
+            $idempotencyKey,
+            $expiryInterval
+        );
 
-        if ($log?->status === 'sent') {
+        if ($claim['state'] === 'sent') {
             return true;
         }
 
-        $log ??= TelegramNotificationLog::create([
-            'notification_type' => $notificationType,
-            'medicine_id' => $medicineId,
-            'batch_id' => $batchId,
-            'related_transaction_type' => $relatedTransactionType,
-            'related_transaction_id' => $relatedTransactionId,
-            'expiry_interval' => $expiryInterval,
-            'idempotency_key' => $idempotencyKey,
-            'status' => 'pending',
-        ]);
+        if ($claim['state'] !== 'claimed') {
+            Log::notice('Telegram notification send skipped because a recent claim is pending.', [
+                'notification_type' => $notificationType,
+            ]);
 
-        $log->update([
-            'status' => 'pending',
-            'error_message' => null,
-        ]);
+            return false;
+        }
 
         $sent = $this->telegram->sendMessage($message);
+        $finishedAt = now();
 
-        if ($sent) {
-            $log->update([
-                'status' => 'sent',
-                'telegram_response_status' => '200',
-                'sent_at' => now(),
-                'error_message' => null,
+        $updated = TelegramNotificationLog::query()
+            ->whereKey($claim['id'])
+            ->where('claim_token', $claim['token'])
+            ->update([
+                'status' => $sent ? 'sent' : 'failed',
+                'telegram_response_status' => $sent ? '200' : 'failed',
+                'sent_at' => $sent ? $finishedAt : null,
+                'error_message' => $sent ? null : 'Telegram delivery failed; network outcome may be unknown.',
+                'claim_token' => null,
+                'claimed_at' => null,
+                'updated_at' => $finishedAt,
             ]);
-        } else {
-            $log->update([
-                'status' => 'failed',
-                'telegram_response_status' => 'failed',
-                'error_message' => 'Telegram delivery failed; safe retry may be attempted.',
+
+        if ($updated !== 1) {
+            Log::error('Telegram notification result could not be recorded because its claim changed.', [
+                'notification_type' => $notificationType,
             ]);
+
+            return false;
         }
 
         return $sent;
+    }
+
+    private function claimNotification(
+        string $notificationType,
+        ?int $medicineId,
+        ?int $batchId,
+        ?string $relatedTransactionType,
+        ?int $relatedTransactionId,
+        string $idempotencyKey,
+        ?int $expiryInterval,
+    ): array {
+        return DB::transaction(function () use (
+            $notificationType,
+            $medicineId,
+            $batchId,
+            $relatedTransactionType,
+            $relatedTransactionId,
+            $idempotencyKey,
+            $expiryInterval
+        ): array {
+            $now = now();
+
+            $inserted = DB::table('telegram_notification_logs')->insertOrIgnore([
+                'notification_type' => $notificationType,
+                'medicine_id' => $medicineId,
+                'batch_id' => $batchId,
+                'related_transaction_type' => $relatedTransactionType,
+                'related_transaction_id' => $relatedTransactionId,
+                'expiry_interval' => $expiryInterval,
+                'idempotency_key' => $idempotencyKey,
+                'status' => 'pending',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $log = TelegramNotificationLog::query()
+                ->where('idempotency_key', $idempotencyKey)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($log->status === 'sent') {
+                return ['state' => 'sent'];
+            }
+
+            $claimStartedAt = $log->claimed_at ?? $log->updated_at;
+            if (
+                !$inserted
+                && $log->status === 'pending'
+                && $claimStartedAt !== null
+                && $claimStartedAt->greaterThan($now->copy()->subSeconds(self::CLAIM_LEASE_SECONDS))
+            ) {
+                return ['state' => 'pending'];
+            }
+
+            $claimToken = (string) Str::uuid();
+            $log->forceFill([
+                'status' => 'pending',
+                'claim_token' => $claimToken,
+                'claimed_at' => $now,
+                'telegram_response_status' => null,
+                'sent_at' => null,
+                'error_message' => null,
+            ])->save();
+
+            return [
+                'state' => 'claimed',
+                'id' => $log->id,
+                'token' => $claimToken,
+            ];
+        });
     }
 }

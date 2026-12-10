@@ -3,11 +3,18 @@
 namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class TelegramBotService
 {
+    private const MAX_ATTEMPTS = 3;
+
+    private const BASE_RETRY_DELAY_MILLISECONDS = 250;
+
+    private const MAX_RETRY_DELAY_MILLISECONDS = 10000;
+
     public function sendMessage(string $message): bool
     {
         $token = config('services.telegram.bot_token');
@@ -24,7 +31,7 @@ class TelegramBotService
 
         $lastStatus = 'connection_error';
 
-        for ($attempt = 1; $attempt <= 2; $attempt++) {
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
             try {
                 $response = Http::timeout(15)
                     ->post("https://api.telegram.org/bot{$token}/sendMessage", [
@@ -45,21 +52,29 @@ class TelegramBotService
                     'status' => $response->status(),
                     'error_code' => $response->json('error_code'),
                 ]);
+
+                if (!$this->isRetryable($response)) {
+                    return false;
+                }
+
+                if ($attempt === self::MAX_ATTEMPTS) {
+                    break;
+                }
+
+                $this->pause($this->retryDelayMilliseconds($response, $attempt));
             } catch (ConnectionException $exception) {
+                $lastStatus = 'connection_error';
                 Log::warning('Telegram connection error.', [
                     'attempt' => $attempt,
                     'exception' => $exception::class,
+                    'delivery_outcome_may_be_unknown' => true,
                 ]);
-            } catch (\Throwable $exception) {
-                Log::warning('Telegram request exception.', [
-                    'attempt' => $attempt,
-                    'exception' => $exception::class,
-                ]);
-                $lastStatus = 'exception';
-            }
 
-            if ($attempt === 1) {
-                usleep(250_000);
+                if ($attempt === self::MAX_ATTEMPTS) {
+                    break;
+                }
+
+                $this->pause($this->exponentialDelayMilliseconds($attempt));
             }
         }
 
@@ -68,6 +83,42 @@ class TelegramBotService
         ]);
 
         return false;
+    }
+
+    private function isRetryable(Response $response): bool
+    {
+        return in_array($response->status(), [408, 429], true) || $response->serverError();
+    }
+
+    private function retryDelayMilliseconds(Response $response, int $attempt): int
+    {
+        if ($response->status() === 429) {
+            $retryAfter = $response->json('parameters.retry_after');
+
+            if (is_numeric($retryAfter)) {
+                return min(
+                    max(0, (int) $retryAfter * 1000),
+                    self::MAX_RETRY_DELAY_MILLISECONDS
+                );
+            }
+        }
+
+        return $this->exponentialDelayMilliseconds($attempt);
+    }
+
+    private function exponentialDelayMilliseconds(int $attempt): int
+    {
+        return min(
+            self::BASE_RETRY_DELAY_MILLISECONDS * (2 ** ($attempt - 1)),
+            self::MAX_RETRY_DELAY_MILLISECONDS
+        );
+    }
+
+    private function pause(int $milliseconds): void
+    {
+        if ($milliseconds > 0) {
+            usleep($milliseconds * 1000);
+        }
     }
 
     public static function escape(string|int|float|null $value): string

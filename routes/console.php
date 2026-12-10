@@ -4,6 +4,8 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
+Schedule::useCache('database');
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
@@ -17,14 +19,17 @@ if (config('backup.enabled', true)) {
 Schedule::command('pharmacy:check-expiry')
     ->dailyAt('08:00')
     ->timezone('Asia/Phnom_Penh')
-    ->withoutOverlapping();
+    ->onOneServer()
+    ->withoutOverlapping(180);
 
 Schedule::command('pharmacy:monthly-report')
     ->monthlyOn(1, '08:30')
     ->timezone('Asia/Phnom_Penh')
-    ->withoutOverlapping();
+    ->onOneServer()
+    ->withoutOverlapping(180);
 
 Schedule::command('pharmacy:yearly-report')
     ->yearlyOn(1, 1, '09:00')
     ->timezone('Asia/Phnom_Penh')
-    ->withoutOverlapping();
+    ->onOneServer()
+    ->withoutOverlapping(180);
