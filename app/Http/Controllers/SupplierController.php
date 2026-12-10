@@ -41,7 +41,7 @@ class SupplierController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'name'           => ['required', 'string', 'max:255'],
+            'name'           => ['required', 'string', 'max:255', $this->uniqueSupplierNameRule()],
             'logo'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'code'           => ['nullable', 'string', 'max:50', 'unique:suppliers,code'],
             'contact_person' => ['nullable', 'string', 'max:255'],
@@ -107,7 +107,7 @@ class SupplierController extends Controller
     public function update(Request $request, Supplier $supplier)
     {
         $request->validate([
-            'name'           => ['required', 'string', 'max:255'],
+            'name'           => ['required', 'string', 'max:255', $this->uniqueSupplierNameRule($supplier->id)],
             'logo'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'remove_logo'    => ['nullable', 'boolean'],
             'code'           => ['required', 'string', 'max:50', 'unique:suppliers,code,' . $supplier->id],
@@ -157,9 +157,12 @@ class SupplierController extends Controller
 
     public function destroy(Supplier $supplier)
     {
-        if ($supplier->receivings()->exists()) {
+        if ($supplier->medicines()->exists() || $supplier->receivings()->exists() || $supplier->batches()->exists()) {
+            $old = $supplier->toArray();
             $supplier->update(['status' => 'inactive']);
-            return back()->with('info', "អ្នកផ្គត់ផ្គង់ «{$supplier->name}» មានប្រវត្តិនៃការផ្គត់ផ្គង់ថ្នាំចូលឃ្លាំង ដូច្នេះត្រូវបានប្តូរស្ថានភាពទៅជា អសកម្ម (Inactive) ដើម្បីរក្សាប្រវត្តិទិន្នន័យ។");
+            AuditLog::log('UPDATE', 'Suppliers', $supplier->id, $old, $supplier->toArray());
+
+            return back()->with('info', "អ្នកផ្គត់ផ្គង់ «{$supplier->name}» កំពុងត្រូវបានប្រើប្រាស់ ដូច្នេះមិនអាចលុបបានទេ។ សូមប្តូរទៅជា អសកម្ម (Inactive) ដើម្បីរក្សាទំនាក់ទំនងទិន្នន័យ។");
         }
 
         $name = $supplier->name;
@@ -172,5 +175,14 @@ class SupplierController extends Controller
 
         return redirect()->route('suppliers.index')
             ->with('success', "អ្នកផ្គត់ផ្គង់ «{$name}» ត្រូវបានលុបចេញដោយជោគជ័យ!");
+    }
+
+    private function uniqueSupplierNameRule(?int $ignoreId = null): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($ignoreId) {
+            if (Supplier::nameExists((string) $value, $ignoreId)) {
+                $fail('ឈ្មោះអ្នកផ្គត់ផ្គង់នេះមានក្នុងប្រព័ន្ធរួចហើយ (មិនគិតអក្សរធំ/តូច និងចន្លោះទទេ)។');
+            }
+        };
     }
 }

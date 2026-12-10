@@ -21,6 +21,32 @@ class Supplier extends Model
         'status',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (Supplier $supplier) {
+            $supplier->name_key = self::normalizeName((string) $supplier->name);
+        });
+    }
+
+    public static function normalizeName(string $name): string
+    {
+        $trimmed = trim($name);
+        $collapsed = preg_replace('/\s+/u', ' ', $trimmed) ?? preg_replace('/\s+/', ' ', $trimmed);
+
+        return mb_strtolower(trim($collapsed ?? $trimmed), 'UTF-8');
+    }
+
+    public static function nameExists(string $name, ?int $ignoreId = null): bool
+    {
+        $query = static::query()->where('name_key', self::normalizeName($name));
+
+        if ($ignoreId !== null) {
+            $query->where('id', '<>', $ignoreId);
+        }
+
+        return $query->exists();
+    }
+
     public function getLogoUrlAttribute(): ?string
     {
         return $this->logo ? asset('storage/' . $this->logo) : null;
@@ -43,6 +69,11 @@ class Supplier extends Model
     public function batches()
     {
         return $this->hasMany(MedicineBatch::class, 'supplier_id');
+    }
+
+    public function medicines()
+    {
+        return $this->hasMany(Medicine::class, 'manufacturer_id');
     }
 
     public function scopeActive($query)

@@ -16,6 +16,7 @@ class Medicine extends Model
         'name',
         'generic_name',
         'brand_name',
+        'manufacturer_id',
         'category_id',
         'dosage_form',
         'strength',
@@ -29,6 +30,11 @@ class Medicine extends Model
     public function category()
     {
         return $this->belongsTo(MedicineCategory::class, 'category_id');
+    }
+
+    public function manufacturer()
+    {
+        return $this->belongsTo(Supplier::class, 'manufacturer_id');
     }
 
     public function batches()

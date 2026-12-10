@@ -54,6 +54,10 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         Route::get('/medicines/{medicine}/edit', [MedicineController::class, 'edit'])->name('medicines.edit');
         Route::match(['put', 'patch'], '/medicines/{medicine}', [MedicineController::class, 'update'])->name('medicines.update');
     });
+    Route::middleware('permission:medicines.create|medicines.edit')->group(function () {
+        Route::get('/medicine-companies/search', [MedicineController::class, 'searchCompanies'])->name('medicine-companies.search');
+        Route::get('/medicines/generate-barcode', [MedicineController::class, 'generateBarcode'])->name('medicines.generate-barcode');
+    });
     Route::middleware('permission:medicines.delete')->group(function () {
         Route::delete('/medicines/{medicine}', [MedicineController::class, 'destroy'])->name('medicines.destroy');
     });
@@ -61,6 +65,9 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         Route::get('/medicines', [MedicineController::class, 'index'])->name('medicines.index');
         Route::get('/medicines/{medicine}', [MedicineController::class, 'show'])->name('medicines.show');
     });
+    Route::post('/medicine-companies', [MedicineController::class, 'storeCompany'])
+        ->middleware('permission:suppliers.manage')
+        ->name('medicine-companies.store');
 
     // 3. ប្រភេទឱសថ (Medicine Categories)
     Route::middleware('permission:categories.manage')->group(function () {
