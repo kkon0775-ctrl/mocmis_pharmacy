@@ -9,6 +9,7 @@ use App\Http\Controllers\MedicineBatchController;
 use App\Http\Controllers\MedicineCategoryController;
 use App\Http\Controllers\MedicineController;
 use App\Http\Controllers\MedicineRequestController;
+use App\Http\Controllers\PharmacyCronController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
@@ -32,6 +33,7 @@ use Illuminate\Support\Facades\Route;
 
 // Language Switcher Route
 Route::get('/lang/{locale}', [LanguageController::class, 'switch'])->name('lang.switch');
+Route::get('/api/cron/pharmacy-alerts', PharmacyCronController::class)->name('cron.pharmacy-alerts');
 
 // Landing Page
 Route::get('/', function () {

@@ -9,6 +9,7 @@ use App\Models\StockReceiving;
 use App\Models\StockIssuing;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
+use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,7 @@ class ProfileController extends Controller
     public function update(Request $request)
     {
         $user = Auth::user();
+        $oldUserData = $user->only(['name', 'email', 'phone_number']);
 
         $validated = $request->validate([
             'name'          => ['required', 'string', 'max:255'],
@@ -55,6 +57,19 @@ class ProfileController extends Controller
         }
 
         $user->update($validated);
+        $changedFields = array_keys(array_filter(
+            $oldUserData,
+            fn ($oldValue, $field): bool => $oldValue !== $user->{$field},
+            ARRAY_FILTER_USE_BOTH
+        ));
+        if ($changedFields !== []) {
+            DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendUserInfoChangedSafely(
+                $user,
+                $changedFields,
+                $user,
+                'profile-' . ($user->updated_at?->format('YmdHis.u') ?? 'updated')
+            ));
+        }
 
         return redirect()->route('profile.show')
             ->with('success', 'បានធ្វើបច្ចុប្បន្នភាពព័ត៌មាន និងរូបថត Profile ដោយជោគជ័យ!');
@@ -85,6 +100,12 @@ class ProfileController extends Controller
         $user->update([
             'password' => Hash::make($validated['password']),
         ]);
+        DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendUserInfoChangedSafely(
+            $user,
+            ['password'],
+            $user,
+            'password-' . ($user->updated_at?->format('YmdHis.u') ?? 'updated')
+        ));
 
         // Keep current session valid while invalidating stale tokens in other sessions
         $request->session()->regenerate();

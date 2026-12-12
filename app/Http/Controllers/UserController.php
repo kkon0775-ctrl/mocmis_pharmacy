@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Role;
 use App\Models\AuditLog;
+use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 
@@ -65,21 +67,31 @@ class UserController extends Controller
             'role_ids.required' => 'សូមជ្រើសរើសតួនាទីយ៉ាងហោចណាស់មួយ',
         ]);
 
-        $user = User::create([
-            'name'         => $request->name,
-            'username'     => strtolower(trim($request->username)),
-            'email'        => strtolower(trim($request->email)),
-            'phone_number' => $request->phone_number,
-            'password'     => Hash::make($request->password),
-            'is_active'    => $request->boolean('is_active', true),
-        ]);
+        $user = DB::transaction(function () use ($request) {
+            $user = User::create([
+                'name'         => $request->name,
+                'username'     => strtolower(trim($request->username)),
+                'email'        => strtolower(trim($request->email)),
+                'phone_number' => $request->phone_number,
+                'password'     => Hash::make($request->password),
+                'is_active'    => $request->boolean('is_active', true),
+            ]);
 
-        $user->roles()->sync($request->role_ids);
+            $user->roles()->sync($request->role_ids);
 
-        AuditLog::log('CREATE', 'Users', $user->id, null, [
-            'username' => $user->username,
-            'roles'    => $user->roles->pluck('name')->toArray()
-        ]);
+            AuditLog::log('CREATE', 'Users', $user->id, null, [
+                'username' => $user->username,
+                'roles'    => $user->roles->pluck('name')->toArray()
+            ]);
+
+            return $user->fresh('roles');
+        });
+
+        DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendUserCreatedSafely(
+            $user,
+            auth()->user(),
+            $user->roles->pluck('name')->all()
+        ));
 
         return redirect()->route('users.index')
             ->with('success', "គណនីបុគ្គលិក «{$user->name}» ត្រូវបានបង្កើតដោយជោគជ័យ!");
@@ -104,25 +116,64 @@ class UserController extends Controller
             'is_active'    => ['boolean'],
         ]);
 
-        $userData = [
-            'name'         => $request->name,
-            'username'     => strtolower(trim($request->username)),
-            'email'        => strtolower(trim($request->email)),
-            'phone_number' => $request->phone_number,
-            'is_active'    => $request->boolean('is_active'),
-        ];
+        $oldRoleNames = $user->roles()->orderBy('name')->pluck('name')->all();
+        $oldUserData = $user->only(['name', 'username', 'email', 'phone_number']);
+        $wasActive = (bool) $user->is_active;
+        [$updatedUser, $auditLogId] = DB::transaction(function () use ($request, $user) {
+            $userData = [
+                'name'         => $request->name,
+                'username'     => strtolower(trim($request->username)),
+                'email'        => strtolower(trim($request->email)),
+                'phone_number' => $request->phone_number,
+                'is_active'    => $request->boolean('is_active'),
+            ];
 
+            if ($request->filled('password')) {
+                $userData['password'] = Hash::make($request->password);
+            }
+
+            $user->update($userData);
+            $user->roles()->sync($request->role_ids);
+
+            $auditLog = AuditLog::log('UPDATE', 'Users', $user->id, null, [
+                'username' => $user->username,
+                'roles'    => $user->roles->pluck('name')->toArray()
+            ]);
+
+            return [$user->fresh('roles'), $auditLog->id];
+        });
+        $newRoleNames = $updatedUser->roles->pluck('name')->sort()->values()->all();
+        $eventKey = 'audit-' . $auditLogId;
+        $changedFields = array_keys(array_filter(
+            $oldUserData,
+            fn ($oldValue, $field): bool => $oldValue !== $updatedUser->{$field},
+            ARRAY_FILTER_USE_BOTH
+        ));
         if ($request->filled('password')) {
-            $userData['password'] = Hash::make($request->password);
+            $changedFields[] = 'password';
         }
 
-        $user->update($userData);
-        $user->roles()->sync($request->role_ids);
+        if ($wasActive !== (bool) $updatedUser->is_active) {
+            DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendUserStatusSafely($updatedUser, auth()->user(), $eventKey));
+        }
 
-        AuditLog::log('UPDATE', 'Users', $user->id, null, [
-            'username' => $user->username,
-            'roles'    => $user->roles->pluck('name')->toArray()
-        ]);
+        if ($changedFields !== []) {
+            DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendUserInfoChangedSafely(
+                $updatedUser,
+                $changedFields,
+                auth()->user(),
+                $eventKey
+            ));
+        }
+
+        if ($oldRoleNames !== $newRoleNames) {
+            DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendUserRolesChangedSafely(
+                $updatedUser,
+                $newRoleNames,
+                auth()->user(),
+                $eventKey
+            ));
+        }
 
         return redirect()->route('users.index')
             ->with('success', "គណនីបុគ្គលិក «{$user->name}» ត្រូវបានកែប្រែដោយជោគជ័យ!");
@@ -134,11 +185,16 @@ class UserController extends Controller
             return back()->with('error', 'អ្នកមិនអាចផ្អាកគណនីផ្ទាល់ខ្លួនរបស់អ្នកបានឡើយ!');
         }
 
-        $user->is_active = !$user->is_active;
-        $user->save();
+        [$user, $auditLogId] = DB::transaction(function () use ($user) {
+            $user->is_active = !$user->is_active;
+            $user->save();
 
+            $auditLog = AuditLog::log('TOGGLE_ACTIVE', 'Users', $user->id, null, ['is_active' => $user->is_active]);
+
+            return [$user->fresh(), $auditLog->id];
+        });
         $statusText = $user->is_active ? 'សកម្ម (Active)' : 'អសកម្ម (Deactivated)';
-        AuditLog::log('TOGGLE_ACTIVE', 'Users', $user->id, null, ['is_active' => $user->is_active]);
+        DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendUserStatusSafely($user, auth()->user(), 'audit-' . $auditLogId));
 
         return back()->with('success', "គណនីបុគ្គលិក «{$user->name}» ត្រូវបានប្តូរទៅជា «{$statusText}»!");
     }

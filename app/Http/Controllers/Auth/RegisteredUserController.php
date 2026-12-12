@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 
@@ -43,29 +45,38 @@ class RegisteredUserController extends Controller
             'password.confirmed'    => 'ការបញ្ជាក់ពាក្យសម្ងាត់មិនត្រូវគ្នាឡើយ',
         ]);
 
-        $user = User::create([
-            'name'         => $request->name,
-            'username'     => strtolower(trim($request->username)),
-            'email'        => strtolower(trim($request->email)),
-            'phone_number' => $request->phone_number,
-            'password'     => Hash::make($request->password),
-            'is_active'    => false, // Requires Administrator review before system login
-        ]);
+        $user = DB::transaction(function () use ($request) {
+            $user = User::create([
+                'name'         => $request->name,
+                'username'     => strtolower(trim($request->username)),
+                'email'        => strtolower(trim($request->email)),
+                'phone_number' => $request->phone_number,
+                'password'     => Hash::make($request->password),
+                'is_active'    => false,
+            ]);
 
-        // Never assign Administrator role automatically! Assign standard Pharmacy Staff role
-        $defaultRole = Role::where('name', 'pharmacy')->first()
-            ?? Role::where('name', 'viewer')->first();
+            $defaultRole = Role::where('name', 'pharmacy')->first()
+                ?? Role::where('name', 'viewer')->first();
 
-        if ($defaultRole) {
-            $user->roles()->attach($defaultRole->id);
-        }
+            if ($defaultRole) {
+                $user->roles()->attach($defaultRole->id);
+            }
 
-        AuditLog::log('REGISTER', 'Authentication', $user->id, null, [
-            'username' => $user->username,
-            'email'    => $user->email,
-            'role'     => $defaultRole?->name ?? 'none',
-            'status'   => 'pending_activation',
-        ]);
+            AuditLog::log('REGISTER', 'Authentication', $user->id, null, [
+                'username' => $user->username,
+                'email'    => $user->email,
+                'role'     => $defaultRole?->name ?? 'none',
+                'status'   => 'pending_activation',
+            ]);
+
+            return $user->fresh('roles');
+        });
+
+        app(TelegramNotificationService::class)->sendUserCreatedSafely(
+            $user,
+            null,
+            $user->roles->pluck('name')->all()
+        );
 
         return redirect()->route('login')
             ->with('info', 'គណនីរបស់អ្នកត្រូវបានបង្កើត និងកំពុងរង់ចាំការអនុម័តបើកដំណើរការពីអ្នកគ្រប់គ្រងប្រព័ន្ធ (Administrator)។');
