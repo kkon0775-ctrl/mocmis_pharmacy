@@ -4,6 +4,16 @@ putenv('VERCEL=1');
 $_ENV['VERCEL'] = '1';
 $_SERVER['VERCEL'] = '1';
 
+// Keep ephemeral Vercel state out of TiDB during request bootstrap.
+foreach ([
+    'SESSION_DRIVER' => 'cookie',
+    'CACHE_STORE' => 'array',
+] as $key => $value) {
+    putenv($key . '=' . $value);
+    $_ENV[$key] = $value;
+    $_SERVER[$key] = $value;
+}
+
 // Prepare required storage directory structure in ephemeral /tmp for Vercel Serverless
 $storage = '/tmp/storage';
 $dirs = [
