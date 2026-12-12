@@ -149,6 +149,35 @@ class StockReceivingController extends Controller
         return redirect()->route('receivings.show', $receiving)->with('success', "ប័ណ្ណទទួលថ្នាំ «{$receiving->receiving_number}» ត្រូវបានកែប្រែរួចរាល់!");
     }
 
+    public function destroy(StockReceiving $receiving)
+    {
+        abort_unless(
+            in_array($receiving->verification_status, ['pending', 'rejected'], true)
+                && $receiving->status !== 'cancelled',
+            403,
+            'អាចលុបបានតែប័ណ្ណដែលកំពុងរង់ចាំ ឬត្រូវបានបដិសេធប៉ុណ្ណោះ។'
+        );
+
+        $receivingNumber = $receiving->receiving_number;
+
+        DB::transaction(function () use ($receiving) {
+            $locked = StockReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->verification_status, ['pending', 'rejected'], true) || $locked->status === 'cancelled') {
+                throw new \Exception('ប័ណ្ណនេះមិនអាចលុបបានទៀតទេ។');
+            }
+
+            AuditLog::log('DELETE_RECEIVE', 'StockReceiving', $locked->id, [
+                'receiving_number' => $locked->receiving_number,
+                'verification_status' => $locked->verification_status,
+            ], null);
+
+            $locked->delete();
+        });
+
+        return redirect()->route('receivings.index')->with('success', "ប័ណ្ណទទួល «{$receivingNumber}» ត្រូវបានលុបរួចរាល់!");
+    }
+
     public function store(Request $request)
     {
         $request->validate([

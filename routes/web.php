@@ -84,7 +84,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
 
     // 5. ទទួលឱសថចូល (Stock Receiving + Configurable Verification)
     Route::middleware('permission:stock.receive')->group(function () {
-        Route::resource('receivings', StockReceivingController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
+        Route::resource('receivings', StockReceivingController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
     });
     Route::post('/receivings/{receiving}/verify', [StockReceivingController::class, 'verify'])
         ->middleware('permission:receivings.verify')

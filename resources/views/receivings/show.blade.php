@@ -18,6 +18,15 @@
                      <span>កែប្រែ</span>
                  </a>
                  @endif
+                 @if(in_array($receiving->verification_status, ['pending', 'rejected'], true) && $receiving->status !== 'cancelled' && auth()->user()?->hasPermission('stock.receive'))
+                 <form action="{{ route('receivings.destroy', $receiving) }}" method="POST" class="inline" onsubmit="return confirm('តើអ្នកប្រាកដថាចង់លុបប័ណ្ណនេះមែនទេ?');">
+                     @csrf
+                     @method('DELETE')
+                     <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95">
+                         <span>លុបប័ណ្ណ</span>
+                     </button>
+                 </form>
+                 @endif
                 <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     <span>បោះពុម្ពប័ណ្ណ (Print)</span>

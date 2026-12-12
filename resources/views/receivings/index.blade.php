@@ -180,6 +180,15 @@
                                             <span>កែប្រែ</span>
                                         </a>
                                     @endif
+                                    @if(in_array($rec->verification_status, ['pending', 'rejected'], true) && $rec->status !== 'cancelled' && auth()->user()?->hasPermission('stock.receive'))
+                                        <form action="{{ route('receivings.destroy', $rec) }}" method="POST" class="inline" onsubmit="return confirm('តើអ្នកប្រាកដថាចង់លុបប័ណ្ណនេះមែនទេ?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="inline-flex items-center gap-1 px-3 py-1 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 rounded-lg text-xs font-semibold transition-colors">
+                                                <span>លុប</span>
+                                            </button>
+                                        </form>
+                                    @endif
                                     </div>
                                 </td>
                             </tr>
