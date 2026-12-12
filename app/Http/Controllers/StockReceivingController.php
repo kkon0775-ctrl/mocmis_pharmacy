@@ -16,6 +16,7 @@ use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 class StockReceivingController extends Controller
@@ -196,7 +197,7 @@ class StockReceivingController extends Controller
                         'receiving_date'      => $request->receiving_date,
                         'invoice_bill_number' => $request->invoice_bill_number,
                         'total_amount'        => $totalAmount,
-                        'received_by'         => auth()->id(),
+                        'received_by'         => Auth::id(),
                         'notes'               => $request->notes,
                         'pending_items'       => array_values($request->items),
                         'status'              => 'completed',
@@ -219,15 +220,15 @@ class StockReceivingController extends Controller
                     'receiving_date'      => $request->receiving_date,
                     'invoice_bill_number' => $request->invoice_bill_number,
                     'total_amount'        => $totalAmount,
-                    'received_by'         => auth()->id(),
-                    'verified_by'         => auth()->id(),
+                    'received_by'         => Auth::id(),
+                    'verified_by'         => Auth::id(),
                     'verified_at'         => now(),
                     'notes'               => $request->notes,
                     'status'              => 'completed',
                     'verification_status' => 'verified',
                 ]);
 
-                $this->commitItemsIntoStock($stockReceiving, $request->items, auth()->id());
+                $this->commitItemsIntoStock($stockReceiving, $request->items, Auth::id());
 
                 AuditLog::log('STOCK_RECEIVE', 'StockReceiving', $stockReceiving->id, null, [
                     'receiving_number' => $stockReceiving->receiving_number,
@@ -274,11 +275,11 @@ class StockReceivingController extends Controller
 
                 $warehouseId = $locked->warehouse_id ?? Warehouse::defaultMainId();
                 $this->validateBatchCompatibility($items, $warehouseId);
-                $this->commitItemsIntoStock($locked, $items, auth()->id());
+                $this->commitItemsIntoStock($locked, $items, Auth::id());
 
                 $locked->update([
                     'verification_status' => 'verified',
-                    'verified_by'         => auth()->id(),
+                    'verified_by'         => Auth::id(),
                     'verified_at'         => now(),
                     'verification_notes'  => $request->verification_notes,
                     'pending_items'       => null,
@@ -286,7 +287,7 @@ class StockReceivingController extends Controller
 
                 AuditLog::log('VERIFY_RECEIVE', 'StockReceiving', $locked->id, ['verification_status' => 'pending'], [
                     'receiving_number' => $locked->receiving_number,
-                    'verified_by'      => auth()->id(),
+                    'verified_by'      => Auth::id(),
                 ]);
             });
         } catch (\Exception $e) {
@@ -314,7 +315,7 @@ class StockReceivingController extends Controller
 
                 $locked->update([
                     'verification_status' => 'rejected',
-                    'verified_by'         => auth()->id(),
+                    'verified_by'         => Auth::id(),
                     'verified_at'         => now(),
                     'verification_notes'  => $request->verification_notes,
                 ]);
@@ -370,7 +371,7 @@ class StockReceivingController extends Controller
                             'quantity'         => -$item->quantity,
                             'previous_stock'   => $prevStock,
                             'current_stock'    => $medicine->fresh()->total_stock,
-                            'user_id'          => auth()->id(),
+                            'user_id'          => Auth::id(),
                             'movement_date'    => Carbon::today()->toDateString(),
                             'notes'            => "បោះបង់ប័ណ្ណទទួលថ្នាំ [{$locked->receiving_number}]",
                         ]);
@@ -379,7 +380,7 @@ class StockReceivingController extends Controller
 
                 $locked->update([
                     'status'       => 'cancelled',
-                    'cancelled_by' => auth()->id(),
+                    'cancelled_by' => Auth::id(),
                     'cancelled_at' => now(),
                 ]);
 
