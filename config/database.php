@@ -3,6 +3,16 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+$mysqlSslCa = env('MYSQL_ATTR_SSL_CA');
+
+if (!$mysqlSslCa && env('VERCEL')) {
+    $bundledCa = base_path('isrgrootx1.pem');
+
+    if (is_file($bundledCa)) {
+        $mysqlSslCa = $bundledCa;
+    }
+}
+
 return [
 
     /*
@@ -66,14 +76,13 @@ return [
                 (defined('Pdo\Mysql::ATTR_SSL_CA')
                     ? constant('Pdo\Mysql::ATTR_SSL_CA')
                     : constant('PDO::MYSQL_ATTR_SSL_CA')
-                ) => env(
-                    'MYSQL_ATTR_SSL_CA',
-                    ini_get('openssl.cafile')
-                        ?: ini_get('curl.cainfo')
-                        ?: (is_file('/etc/ssl/certs/ca-certificates.crt')
-                            ? '/etc/ssl/certs/ca-certificates.crt'
-                            : null)
-                ),
+                ) => env('MYSQL_ATTR_SSL_CA')
+                    ?: $mysqlSslCa
+                    ?: ini_get('openssl.cafile')
+                    ?: ini_get('curl.cainfo')
+                    ?: (is_file('/etc/ssl/certs/ca-certificates.crt')
+                        ? '/etc/ssl/certs/ca-certificates.crt'
+                        : null),
             ]) : [],
         ],
 
