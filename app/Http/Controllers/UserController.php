@@ -67,6 +67,8 @@ class UserController extends Controller
             'role_ids.required' => 'សូមជ្រើសរើសតួនាទីយ៉ាងហោចណាស់មួយ',
         ]);
 
+        $this->validateStaffRoleAssignment($request->role_ids);
+
         $user = DB::transaction(function () use ($request) {
             $user = User::create([
                 'name'         => $request->name,
@@ -103,6 +105,13 @@ class UserController extends Controller
         return view('users.edit', compact('user', 'roles'));
     }
 
+    public function show(User $user)
+    {
+        $user->load('roles');
+
+        return view('users.show', compact('user'));
+    }
+
     public function update(Request $request, User $user)
     {
         $request->validate([
@@ -115,6 +124,8 @@ class UserController extends Controller
             'role_ids.*'   => ['exists:roles,id'],
             'is_active'    => ['boolean'],
         ]);
+
+        $this->validateStaffRoleAssignment($request->role_ids, $user);
 
         $oldRoleNames = $user->roles()->orderBy('name')->pluck('name')->all();
         $oldUserData = $user->only(['name', 'username', 'email', 'phone_number']);
@@ -216,5 +227,29 @@ class UserController extends Controller
 
         return redirect()->route('users.index')
             ->with('success', "គណនី «{$name}» ត្រូវបានលុបចេញដោយជោគជ័យ!");
+    }
+
+    private function validateStaffRoleAssignment(array $roleIds, ?User $user = null): void
+    {
+        $roles = Role::whereIn('id', $roleIds)->get();
+
+        if ($roles->contains('name', 'admin')) {
+            $isExistingAdmin = $user?->isAdmin() === true;
+            $isOnlyAdminRole = $roles->count() === 1;
+            $hasAnotherAdmin = User::query()
+                ->when($user, fn ($query) => $query->where('id', '!=', $user->getKey()))
+                ->whereHas('roles', fn ($query) => $query->where('name', 'admin'))
+                ->exists();
+
+            if (!$isExistingAdmin || !$isOnlyAdminRole || $hasAnotherAdmin) {
+                abort(422, 'តួនាទី Admin ត្រូវបានកំណត់សម្រាប់អ្នកគ្រប់គ្រងតែម្នាក់ប៉ុណ្ណោះ។');
+            }
+
+            return;
+        }
+
+        if ($roles->count() !== 1) {
+            abort(422, 'បុគ្គលិកម្នាក់អាចកាន់កាប់បានតែផ្នែកមួយប៉ុណ្ណោះ។');
+        }
     }
 }

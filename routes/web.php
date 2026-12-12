@@ -185,7 +185,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
     // 15. គ្រប់គ្រងអ្នកប្រើប្រាស់ (User Management)
     Route::middleware('permission:users.manage')->group(function () {
         Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
-        Route::resource('users', UserController::class)->except(['show']);
+        Route::resource('users', UserController::class);
     });
 
     // 16. តួនាទី និងសិទ្ធិ (Roles and Permissions)

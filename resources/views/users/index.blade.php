@@ -18,6 +18,7 @@
                 </p>
             </div>
 
+            @if(auth()->user()->isAdmin())
             <div class="flex items-center gap-2.5">
                 <a href="{{ route('users.create') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-violet-600/20 active:scale-95 transition-all">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -26,6 +27,7 @@
                     <span>{{ __('បង្កើតគណនីបុគ្គលិកថ្មី') }}</span>
                 </a>
             </div>
+            @endif
         </div>
     </x-slot>
 
@@ -157,6 +159,9 @@
                             </td>
                             <td class="py-3.5 px-4 text-right">
                                 <div class="flex items-center justify-end gap-2">
+                                    <a href="{{ route('users.show', $user) }}" class="p-1.5 rounded-lg bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-900/50 inline-flex items-center justify-center" title="មើលព័ត៌មាន">
+                                        <x-icon name="eye" class="w-4 h-4" />
+                                    </a>
                                     @if($user->id !== auth()->id())
                                     <form action="{{ route('users.toggle-active', $user) }}" method="POST">
                                         @csrf
@@ -171,6 +176,15 @@
                                     <a href="{{ route('users.edit', $user) }}" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center" title="កែប្រែ">
                                         <x-icon name="pencil" class="w-4 h-4" />
                                     </a>
+                                    @if($user->id !== auth()->id())
+                                    <form action="{{ route('users.destroy', $user) }}" method="POST" onsubmit="return confirm('តើអ្នកពិតជាចង់លុបគណនីនេះមែនទេ?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="p-1.5 rounded-lg bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/50 inline-flex items-center justify-center" title="លុប">
+                                            <x-icon name="trash" class="w-4 h-4" />
+                                        </button>
+                                    </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
