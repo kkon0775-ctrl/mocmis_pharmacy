@@ -88,6 +88,66 @@ class StockReceivingController extends Controller
         ));
     }
 
+    public function edit(StockReceiving $receiving)
+    {
+        abort_unless($receiving->verification_status === 'pending' && $receiving->status !== 'cancelled', 403, 'ប័ណ្ណដែលបានផ្ទៀងផ្ទាត់ ឬបោះបង់រួច មិនអាចកែបានទេ។');
+
+        $suppliers = Supplier::active()->with(['batches' => fn($q) => $q->with('medicine')->latest('id')])->orderBy('name', 'asc')->get();
+        $categories = MedicineCategory::active()->with(['medicines' => fn($q) => $q->active()->orderBy('name', 'asc')])->orderBy('name', 'asc')->get();
+        $medicines = Medicine::active()->with(['category', 'batches' => fn($q) => $q->latest('id')])->orderBy('name', 'asc')->get();
+        $warehouses = Warehouse::active()->orderedForSelection()->get();
+
+        return view('receivings.create', compact('receiving', 'suppliers', 'categories', 'medicines', 'warehouses'));
+    }
+
+    public function update(Request $request, StockReceiving $receiving)
+    {
+        abort_unless($receiving->verification_status === 'pending' && $receiving->status !== 'cancelled', 403, 'ប័ណ្ណដែលបានផ្ទៀងផ្ទាត់ ឬបោះបង់រួច មិនអាចកែបានទេ។');
+
+        $validated = $request->validate([
+            'supplier_id' => ['required', 'exists:suppliers,id'],
+            'warehouse_id' => ['nullable', Rule::exists('warehouses', 'id')->where('is_active', true)],
+            'receiving_date' => ['required', 'date'],
+            'invoice_bill_number' => ['nullable', 'string', 'max:100'],
+            'notes' => ['nullable', 'string'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.medicine_id' => ['required', 'exists:medicines,id'],
+            'items.*.batch_number' => ['required', 'string', 'max:100'],
+            'items.*.mfg_date' => ['nullable', 'date'],
+            'items.*.exp_date' => ['required', 'date', 'after:today'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $warehouseId = $validated['warehouse_id'] ? (int) $validated['warehouse_id'] : Warehouse::defaultMainId();
+        $this->validateBatchCompatibility($validated['items'], $warehouseId);
+        $totalAmount = collect($validated['items'])->sum(fn ($item) => $item['quantity'] * $item['unit_price']);
+
+        DB::transaction(function () use ($receiving, $validated, $warehouseId, $totalAmount) {
+            $locked = StockReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
+            if ($locked->verification_status !== 'pending' || $locked->status === 'cancelled') {
+                throw new \Exception('ប័ណ្ណនេះមិនអាចកែបានទៀតទេ។');
+            }
+
+            $locked->update([
+                'supplier_id' => $validated['supplier_id'],
+                'warehouse_id' => $warehouseId,
+                'receiving_date' => $validated['receiving_date'],
+                'invoice_bill_number' => $validated['invoice_bill_number'] ?? null,
+                'total_amount' => $totalAmount,
+                'notes' => $validated['notes'] ?? null,
+                'pending_items' => array_values($validated['items']),
+            ]);
+
+            AuditLog::log('UPDATE_PENDING_RECEIVE', 'StockReceiving', $locked->id, null, [
+                'receiving_number' => $locked->receiving_number,
+                'items_count' => count($validated['items']),
+            ]);
+        });
+
+        return redirect()->route('receivings.show', $receiving)->with('success', "ប័ណ្ណទទួលថ្នាំ «{$receiving->receiving_number}» ត្រូវបានកែប្រែរួចរាល់!");
+    }
+
     public function store(Request $request)
     {
         $request->validate([

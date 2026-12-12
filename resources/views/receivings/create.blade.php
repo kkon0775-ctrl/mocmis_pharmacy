@@ -6,7 +6,7 @@
                     ← ត្រឡប់ទៅបញ្ជីទទួលចូល
                 </a>
                 <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                    បង្កើតប័ណ្ណទទួលថ្នាំចូលឃ្លាំង (Stock Receiving Voucher)
+                    {{ isset($receiving) ? 'កែប្រែប័ណ្ណទទួលថ្នាំចូលឃ្លាំង' : 'បង្កើតប័ណ្ណទទួលថ្នាំចូលឃ្លាំង' }} (Stock Receiving Voucher)
                 </h1>
             </div>
         </div>
@@ -26,14 +26,15 @@
                 </div>
             @endif
 
-            <form action="{{ route('receivings.store') }}" method="POST" class="space-y-6">
+            <form action="{{ isset($receiving) ? route('receivings.update', $receiving) : route('receivings.store') }}" method="POST" class="space-y-6">
                 @csrf
+                @if(isset($receiving)) @method('PUT') @endif
 
                 <!-- Voucher Header Grid -->
                 @php
                     $defaultRecWhId = old(
                         'warehouse_id',
-                        $warehouses->firstWhere('code', 'WH-MAIN')?->id
+                        $receiving->warehouse_id ?? $warehouses->firstWhere('code', 'WH-MAIN')?->id
                             ?? $warehouses->firstWhere('type', 'main')?->id
                             ?? ''
                     );
@@ -74,7 +75,7 @@
                         >
                             <option value="">-- ជ្រើសរើសអ្នកផ្គត់ផ្គង់ --</option>
                             @foreach($suppliers as $sup)
-                                <option value="{{ $sup->id }}" {{ old('supplier_id') == $sup->id ? 'selected' : '' }}>
+                                <option value="{{ $sup->id }}" {{ (string) old('supplier_id', $receiving->supplier_id ?? '') === (string) $sup->id ? 'selected' : '' }}>
                                     {{ $sup->name }}
                                 </option>
                             @endforeach
@@ -90,7 +91,7 @@
                             id="receiving_date"
                             type="date"
                             name="receiving_date"
-                            value="{{ old('receiving_date', date('Y-m-d')) }}"
+                            value="{{ old('receiving_date', isset($receiving) ? $receiving->receiving_date->format('Y-m-d') : date('Y-m-d')) }}"
                             required
                             class="w-full px-3.5 py-2 text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                         >
@@ -287,7 +288,7 @@
                         {{ __('បោះបង់') }}
                     </a>
                     <button type="submit" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition-all active:scale-95">
-                        {{ __('រក្សាទុក និងបញ្ចូលស្តុក') }}
+                         {{ isset($receiving) ? __('រក្សាទុកការកែប្រែ') : __('រក្សាទុក និងបញ្ចូលស្តុក') }}
                     </button>
                 </div>
 
@@ -383,13 +384,19 @@
 
         function receivingForm() {
             return {
-                supplierId: @json(old('supplier_id', '')),
+                supplierId: @json(old('supplier_id', $receiving->supplier_id ?? '')),
                 selectedCategoryId: '',
-                invoiceNumber: @json(old('invoice_bill_number', '')),
-                notes: @json(old('notes', '')),
-                items: [
-                    { medicine_id: '', batch_number: '', exp_date: '', quantity: 10, unit_price: 1.00 }
-                ],
+                invoiceNumber: @json(old('invoice_bill_number', $receiving->invoice_bill_number ?? '')),
+                notes: @json(old('notes', $receiving->notes ?? '')),
+                items: @json(old('items', isset($receiving) ? collect($receiving->pending_items ?? [])->map(fn ($item) => [
+                    'medicine_id' => (string) ($item['medicine_id'] ?? ''),
+                    'batch_number' => $item['batch_number'] ?? '',
+                    'exp_date' => $item['exp_date'] ?? '',
+                    'quantity' => (int) ($item['quantity'] ?? 1),
+                    'unit_price' => (float) ($item['unit_price'] ?? 0),
+                ])->values()->all() : [[
+                    'medicine_id' => '', 'batch_number' => '', 'exp_date' => '', 'quantity' => 10, 'unit_price' => 1.00
+                ]])),
                 addByCategory() {
                     if (!this.selectedCategoryId) return;
                     const medIds = categoryMedicinesMap[this.selectedCategoryId] || [];
