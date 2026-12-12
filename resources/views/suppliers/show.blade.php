@@ -30,7 +30,7 @@
                     <span>{{ __('ទទួលថ្នាំពីអ្នកផ្គត់ផ្គង់នេះ') }}</span>
                 </a>
                 @endif
-                @if(auth()->user()?->hasPermission('suppliers.manage'))
+                @if(auth()->user()?->isAdmin() && auth()->user()?->hasPermission('suppliers.manage'))
                 <a href="{{ route('suppliers.edit', $supplier) }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all">
                     <x-icon name="pencil" class="w-4 h-4" />
                     <span>{{ __('កែប្រែ') }}</span>

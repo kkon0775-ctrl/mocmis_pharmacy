@@ -8,7 +8,7 @@
                 </h1>
             </div>
             <div class="flex items-center gap-2">
-                @if($medicineRequest->status === 'draft' && auth()->user()?->hasPermission('requests.manage'))
+                @if($medicineRequest->status === 'draft' && auth()->user()?->isAdmin() && auth()->user()?->hasPermission('requests.manage'))
                 <a href="{{ route('requests.edit', $medicineRequest) }}" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">កែប្រែសេចក្តីព្រាង (Edit Draft)</a>
                 @endif
                 <a href="{{ route('requests.show', [$medicineRequest, 'print' => 1]) }}" target="_blank" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">បោះពុម្ព (Print)</a>

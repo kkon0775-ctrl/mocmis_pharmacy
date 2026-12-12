@@ -62,11 +62,11 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         Route::get('/medicines/create', [MedicineController::class, 'create'])->name('medicines.create');
         Route::post('/medicines', [MedicineController::class, 'store'])->name('medicines.store');
     });
-    Route::middleware('permission:medicines.edit')->group(function () {
+    Route::middleware(['permission:medicines.edit', 'admin'])->group(function () {
         Route::get('/medicines/{medicine}/edit', [MedicineController::class, 'edit'])->name('medicines.edit');
         Route::match(['put', 'patch'], '/medicines/{medicine}', [MedicineController::class, 'update'])->name('medicines.update');
     });
-    Route::middleware('permission:medicines.delete')->group(function () {
+    Route::middleware(['permission:medicines.delete', 'admin'])->group(function () {
         Route::delete('/medicines/{medicine}', [MedicineController::class, 'destroy'])->name('medicines.destroy');
     });
     Route::middleware('permission:medicines.view')->group(function () {
@@ -76,13 +76,26 @@ Route::middleware(['auth', 'active_user'])->group(function () {
 
     // 3. ប្រភេទឱសថ (Medicine Categories)
     Route::middleware('permission:categories.manage')->group(function () {
-        Route::resource('categories', MedicineCategoryController::class)->except(['show']);
+        Route::get('/categories', [MedicineCategoryController::class, 'index'])->name('categories.index');
+        Route::get('/categories/create', [MedicineCategoryController::class, 'create'])->name('categories.create');
+        Route::post('/categories', [MedicineCategoryController::class, 'store'])->name('categories.store');
+    });
+    Route::middleware(['permission:categories.manage', 'admin'])->group(function () {
+        Route::get('/categories/{category}/edit', [MedicineCategoryController::class, 'edit'])->name('categories.edit');
+        Route::put('/categories/{category}', [MedicineCategoryController::class, 'update'])->name('categories.update');
+        Route::delete('/categories/{category}', [MedicineCategoryController::class, 'destroy'])->name('categories.destroy');
     });
 
     // 4. ឃ្លាំងឱសថ (Warehouses: Main & Sub-warehouses)
     Route::middleware('permission:warehouses.manage')->group(function () {
         Route::patch('/warehouses/{warehouse}/toggle-active', [WarehouseController::class, 'toggleActive'])->name('warehouses.toggle-active');
-        Route::resource('warehouses', WarehouseController::class)->except(['show', 'destroy']);
+        Route::get('/warehouses', [WarehouseController::class, 'index'])->name('warehouses.index');
+        Route::get('/warehouses/create', [WarehouseController::class, 'create'])->name('warehouses.create');
+        Route::post('/warehouses', [WarehouseController::class, 'store'])->name('warehouses.store');
+    });
+    Route::middleware(['permission:warehouses.manage', 'admin'])->group(function () {
+        Route::get('/warehouses/{warehouse}/edit', [WarehouseController::class, 'edit'])->name('warehouses.edit');
+        Route::put('/warehouses/{warehouse}', [WarehouseController::class, 'update'])->name('warehouses.update');
     });
 
     // 5. ទទួលឱសថចូល (Stock Receiving + Configurable Verification)
@@ -96,7 +109,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         ->middleware('permission:receivings.verify')
         ->name('receivings.reject');
     Route::post('/receivings/{receiving}/cancel', [StockReceivingController::class, 'cancel'])
-        ->middleware('permission:receivings.verify|stock.receive')
+        ->middleware(['permission:receivings.verify|stock.receive', 'admin'])
         ->name('receivings.cancel');
 
     // 6. បញ្ចេញឱសថ (Stock Issuing + Configurable Authorization)
@@ -110,16 +123,18 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         ->middleware('permission:issuings.approve')
         ->name('issuings.reject');
     Route::post('/issuings/{issuing}/cancel', [StockIssuingController::class, 'cancel'])
-        ->middleware('permission:issuings.approve|stock.issue')
+        ->middleware(['permission:issuings.approve|stock.issue', 'admin'])
         ->name('issuings.cancel');
 
     // 7. សំណើសុំថ្នាំ (Medicine Requests: Quarterly & Shortage)
     Route::middleware('permission:requests.manage')->group(function () {
         Route::get('/requests/create', [MedicineRequestController::class, 'create'])->name('requests.create');
         Route::post('/requests', [MedicineRequestController::class, 'store'])->name('requests.store');
+        Route::post('/requests/{medicineRequest}/submit', [MedicineRequestController::class, 'submit'])->name('requests.submit');
+    });
+    Route::middleware(['permission:requests.manage', 'admin'])->group(function () {
         Route::get('/requests/{medicineRequest}/edit', [MedicineRequestController::class, 'edit'])->name('requests.edit');
         Route::put('/requests/{medicineRequest}', [MedicineRequestController::class, 'update'])->name('requests.update');
-        Route::post('/requests/{medicineRequest}/submit', [MedicineRequestController::class, 'submit'])->name('requests.submit');
     });
     Route::middleware('permission:requests.manage|requests.approve')->group(function () {
         Route::get('/requests', [MedicineRequestController::class, 'index'])->name('requests.index');
@@ -166,7 +181,15 @@ Route::middleware(['auth', 'active_user'])->group(function () {
 
     // 12. អ្នកផ្គត់ផ្គង់ (Supplier Management)
     Route::middleware('permission:suppliers.manage')->group(function () {
-        Route::resource('suppliers', SupplierController::class);
+        Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
+        Route::get('/suppliers/create', [SupplierController::class, 'create'])->name('suppliers.create');
+        Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+        Route::get('/suppliers/{supplier}', [SupplierController::class, 'show'])->name('suppliers.show');
+    });
+    Route::middleware(['permission:suppliers.manage', 'admin'])->group(function () {
+        Route::get('/suppliers/{supplier}/edit', [SupplierController::class, 'edit'])->name('suppliers.edit');
+        Route::put('/suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
+        Route::delete('/suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
     });
 
     // 13. កែតម្រូវស្តុក (Stock Adjustment + Configurable Approval)
@@ -184,7 +207,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         ->name('movements.index');
 
     // 15. គ្រប់គ្រងអ្នកប្រើប្រាស់ (User Management)
-    Route::middleware('permission:users.manage')->group(function () {
+    Route::middleware(['permission:users.manage', 'admin'])->group(function () {
         Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
         Route::resource('users', UserController::class);
         Route::get('/module-access-requests', [ModuleAccessRequestController::class, 'index'])->name('module-access-requests.index');

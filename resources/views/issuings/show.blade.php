@@ -116,7 +116,7 @@
                             <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">✕ បដិសេធ</button>
                         </form>
                     @endif
-                    @if($issuing->status !== 'cancelled' && (auth()->user()?->hasPermission('issuings.approve') || auth()->user()?->hasPermission('stock.issue')))
+                    @if($issuing->status !== 'cancelled' && auth()->user()?->isAdmin() && (auth()->user()?->hasPermission('issuings.approve') || auth()->user()?->hasPermission('stock.issue')))
                         <form action="{{ route('issuings.cancel', $issuing) }}" method="POST" class="inline">
                             @csrf
                             <button type="submit" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold">បោះបង់ប័ណ្ណ (Void)</button>

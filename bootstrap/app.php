@@ -16,6 +16,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active_user' => \App\Http\Middleware\EnsureUserIsActive::class,
             'permission' => \App\Http\Middleware\CheckPermission::class,
+            'admin' => \App\Http\Middleware\EnsureAdministrator::class,
         ]);
         $middleware->web(append: [
             \App\Http\Middleware\SetLocale::class,

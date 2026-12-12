@@ -77,7 +77,9 @@
                             </td>
                             <td class="py-3.5 px-4 text-right">
                                 <div class="flex items-center justify-end gap-2">
+                                    @if(auth()->user()?->isAdmin())
                                     <a href="{{ route('warehouses.edit', $wh) }}" class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 text-[11px] font-bold hover:bg-amber-100">កែប្រែ</a>
+                                    @endif
                                     <form action="{{ route('warehouses.toggle-active', $wh) }}" method="POST" class="inline">
                                         @csrf
                                         @method('PATCH')
