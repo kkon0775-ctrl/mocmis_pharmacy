@@ -18,6 +18,7 @@ class PharmacyCheckExpiryCommand extends Command
         $intervals = [30, 15, 7, 3, 1];
         $checked = 0;
         $sent = 0;
+        $failed = 0;
 
         foreach ($intervals as $days) {
             $expirationDate = $today->copy()->addDays($days);
@@ -30,6 +31,8 @@ class PharmacyCheckExpiryCommand extends Command
                 $checked++;
                 if ($notifications->sendExpiryAlert($batch, $days)) {
                     $sent++;
+                } else {
+                    $failed++;
                 }
             }
         }
@@ -44,11 +47,15 @@ class PharmacyCheckExpiryCommand extends Command
             $daysRemaining = (int) $today->diffInDays($batch->expiration_date, false);
             if ($notifications->sendExpiryAlert($batch, $daysRemaining)) {
                 $sent++;
+            } else {
+                $failed++;
             }
         }
 
-        $this->info("Expiry check complete: {$checked} batch(es) checked, {$sent} delivery attempt(s) succeeded.");
+        $stockAlertsSent = $notifications->sendLowStockAlerts();
 
-        return self::SUCCESS;
+        $this->info("Pharmacy alerts complete: {$checked} expiry batch(es) checked, {$sent} expiry delivery attempt(s) succeeded, {$failed} expiry delivery attempt(s) failed, {$stockAlertsSent} low/out-of-stock alert(s) sent.");
+
+        return $failed === 0 ? self::SUCCESS : self::FAILURE;
     }
 }

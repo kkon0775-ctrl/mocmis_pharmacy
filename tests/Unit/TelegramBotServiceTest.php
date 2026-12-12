@@ -6,6 +6,7 @@ use App\Services\TelegramBotService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TelegramBotServiceTest extends TestCase
@@ -14,7 +15,7 @@ class TelegramBotServiceTest extends TestCase
     {
         config([
             'services.telegram.bot_token' => 'test-token',
-            'services.telegram.chat_id' => '-100123',
+            'services.telegram.chat_id' => '100123',
         ]);
         Http::fake([
             'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
@@ -28,7 +29,7 @@ class TelegramBotServiceTest extends TestCase
             $request->url() === 'https://api.telegram.org/bottest-token/sendMessage'
                 && $request->method() === 'POST'
                 && $request->data() === [
-                    'chat_id' => '-100123',
+                    'chat_id' => '100123',
                     'text' => '<b>Hello</b>',
                     'parse_mode' => 'HTML',
                     'disable_web_page_preview' => true,
@@ -60,7 +61,7 @@ class TelegramBotServiceTest extends TestCase
     {
         config([
             'services.telegram.bot_token' => 'test-token',
-            'services.telegram.chat_id' => '-100123',
+            'services.telegram.chat_id' => '100123',
         ]);
         Http::fake([
             'https://api.telegram.org/*' => Http::response([
@@ -69,7 +70,7 @@ class TelegramBotServiceTest extends TestCase
             ], 400),
         ]);
         Log::shouldReceive('warning')
-            ->twice()
+            ->once()
             ->with('Telegram send failed.', \Mockery::type('array'));
         Log::shouldReceive('error')
             ->once()
@@ -80,5 +81,100 @@ class TelegramBotServiceTest extends TestCase
         $sent = app(TelegramBotService::class)->sendMessage('Hello');
 
         $this->assertFalse($sent);
+    }
+
+    #[DataProvider('telegramErrorStatuses')]
+    public function test_retries_and_returns_false_for_telegram_api_errors(int $status): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '100123',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response([
+                'ok' => false,
+                'error_code' => $status,
+            ], $status),
+        ]);
+        Log::shouldReceive('warning')
+            ->times(in_array($status, [429, 500], true) ? 3 : 1)
+            ->with('Telegram send failed.', \Mockery::type('array'));
+        Log::shouldReceive('error')
+            ->once()
+            ->with('Telegram send exhausted retries.', [
+                'final_status' => (string) $status,
+            ]);
+
+        $sent = app(TelegramBotService::class)->sendMessage('Hello');
+
+        $this->assertFalse($sent);
+        Http::assertSentCount(in_array($status, [429, 500], true) ? 3 : 1);
+    }
+
+    public function test_connection_check_verifies_the_private_chat_without_sending_a_message(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '100123',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/bottest-token/getMe' => Http::response(['ok' => true], 200),
+            'https://api.telegram.org/bottest-token/getChat*' => Http::response([
+                'ok' => true,
+                'result' => ['type' => 'private'],
+            ], 200),
+        ]);
+
+        $this->assertTrue(app(TelegramBotService::class)->checkConnection());
+        Http::assertSentCount(2);
+        Http::assertNotSent(fn (Request $request): bool =>
+            str_ends_with($request->url(), '/sendMessage')
+        );
+    }
+
+    public function test_safe_connection_command_reports_status_without_sending_a_message(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '100123',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/bottest-token/getMe' => Http::response(['ok' => true], 200),
+            'https://api.telegram.org/bottest-token/getChat*' => Http::response([
+                'ok' => true,
+                'result' => ['type' => 'private'],
+            ], 200),
+        ]);
+
+        $this->artisan('telegram:check-connection')
+            ->expectsOutput('Telegram bot and private chat are reachable. No message was sent.')
+            ->assertExitCode(0);
+
+        Http::assertNotSent(fn (Request $request): bool =>
+            str_ends_with($request->url(), '/sendMessage')
+        );
+    }
+
+    public function test_connection_check_rejects_non_private_chat_ids_without_http_requests(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-token',
+            'services.telegram.chat_id' => '-100123',
+        ]);
+        Log::shouldReceive('warning')->once()->with('Telegram chat ID must identify a private chat.');
+        Http::fake();
+
+        $this->assertFalse(app(TelegramBotService::class)->checkConnection());
+        Http::assertNothingSent();
+    }
+
+    public static function telegramErrorStatuses(): array
+    {
+        return [
+            'invalid token' => [401],
+            'forbidden' => [403],
+            'rate limited' => [429],
+            'server error' => [500],
+        ];
     }
 }

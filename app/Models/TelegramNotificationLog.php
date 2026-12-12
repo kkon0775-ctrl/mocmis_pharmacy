@@ -18,6 +18,10 @@ class TelegramNotificationLog extends Model
         'expiry_interval',
         'idempotency_key',
         'status',
+        'claim_token',
+        'claimed_at',
+        'attempt_count',
+        'error_category',
         'telegram_response_status',
         'sent_at',
         'error_message',
@@ -27,6 +31,8 @@ class TelegramNotificationLog extends Model
     {
         return [
             'expiry_interval' => 'integer',
+            'claimed_at' => 'datetime',
+            'attempt_count' => 'integer',
             'sent_at' => 'datetime',
         ];
     }

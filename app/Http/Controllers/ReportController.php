@@ -14,6 +14,7 @@ use App\Models\StockMovement;
 use App\Models\StockReceivingItem;
 use App\Models\StockTransfer;
 use App\Models\Supplier;
+use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -627,6 +628,14 @@ class ReportController extends Controller
         rewind($file);
         $csvContent = stream_get_contents($file);
         fclose($file);
+
+        app(TelegramNotificationService::class)->sendReportExportSafely(
+            (string) $reportType,
+            (string) $from,
+            (string) $to,
+            auth()->user(),
+            $fileName
+        );
 
         return response($csvContent, 200, [
             'Content-Type'        => 'text/csv; charset=UTF-8',

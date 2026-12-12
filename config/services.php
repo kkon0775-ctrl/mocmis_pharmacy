@@ -33,6 +33,13 @@ return [
         'chat_id' => env('TELEGRAM_CHAT_ID'),
     ],
 
+    'cron' => [
+        'secret' => env('CRON_SECRET'),
+        'execution_budget_seconds' => env('CRON_EXECUTION_BUDGET_SECONDS', 240),
+        'monthly_report_start_seconds' => env('CRON_MONTHLY_REPORT_START_SECONDS', 60),
+        'yearly_report_start_seconds' => env('CRON_YEARLY_REPORT_START_SECONDS', 120),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

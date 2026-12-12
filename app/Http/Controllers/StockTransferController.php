@@ -11,6 +11,7 @@ use App\Models\StockTransfer;
 use App\Models\StockTransferApproval;
 use App\Models\StockTransferItem;
 use App\Models\Warehouse;
+use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -166,6 +167,17 @@ class StockTransferController extends Controller
             return back()->withInput()->withErrors(['transfer_error' => $e->getMessage()]);
         }
 
+        $notifications = app(TelegramNotificationService::class);
+        DB::afterCommit(fn () => $notifications->sendStockTransferSafely($transfer, 'created', 'created'));
+        if ($transfer->status === 'completed') {
+            DB::afterCommit(fn () => $notifications->sendStockTransferSafely(
+                $transfer,
+                'approved',
+                'approval:' . $transfer->approved_count
+            ));
+            DB::afterCommit(fn () => $notifications->sendStockTransferSafely($transfer, 'completed', 'completed'));
+        }
+
         return redirect()->route('transfers.show', $transfer)
             ->with('success', "ប័ណ្ណផ្ទេរថ្នាំ «{$transfer->transfer_number}» ត្រូវបានបង្កើតដោយជោគជ័យ!");
     }
@@ -215,6 +227,16 @@ class StockTransferController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        $notifications = app(TelegramNotificationService::class);
+        DB::afterCommit(fn () => $notifications->sendStockTransferSafely(
+            $updated,
+            'approved',
+            'approval:' . $updated->approved_count
+        ));
+        if ($updated->status === 'completed') {
+            DB::afterCommit(fn () => $notifications->sendStockTransferSafely($updated, 'completed', 'completed'));
+        }
+
         $msg = $updated->status === 'completed'
             ? "ប័ណ្ណផ្ទេរ «{$updated->transfer_number}» ត្រូវបានអនុម័តគ្រប់ចំនួន និងផ្ទេរស្តុករួចរាល់!"
             : "បានកត់ត្រាការអនុម័ត ({$updated->approved_count}/{$updated->required_approvals}) — រង់ចាំការអនុម័តបន្ថែម!";
@@ -229,7 +251,7 @@ class StockTransferController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($request, $transfer) {
+            $updated = DB::transaction(function () use ($request, $transfer) {
                 $locked = StockTransfer::where('id', $transfer->id)->lockForUpdate()->firstOrFail();
 
                 if (!in_array($locked->status, ['pending', 'partially_approved'], true)) {
@@ -253,10 +275,18 @@ class StockTransferController extends Controller
                     'transfer_number' => $locked->transfer_number,
                     'comments'        => $request->comments,
                 ]);
+
+                return $locked->fresh();
             });
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendStockTransferSafely(
+            $updated,
+            'rejected',
+            'rejected'
+        ));
 
         return back()->with('info', "ប័ណ្ណផ្ទេរ «{$transfer->transfer_number}» ត្រូវបានបដិសេធ!");
     }
