@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpirationController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LanguageController;
+use App\Http\Controllers\ModuleAccessRequestController;
 use App\Http\Controllers\MedicineBatchController;
 use App\Http\Controllers\MedicineCategoryController;
 use App\Http\Controllers\MedicineController;
@@ -186,6 +187,10 @@ Route::middleware(['auth', 'active_user'])->group(function () {
     Route::middleware('permission:users.manage')->group(function () {
         Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
         Route::resource('users', UserController::class);
+        Route::get('/module-access-requests', [ModuleAccessRequestController::class, 'index'])->name('module-access-requests.index');
+        Route::post('/module-access-requests/approve-selected', [ModuleAccessRequestController::class, 'bulkApprove'])->name('module-access-requests.bulk-approve');
+        Route::post('/module-access-requests/{moduleAccessRequest}/approve', [ModuleAccessRequestController::class, 'approve'])->name('module-access-requests.approve');
+        Route::post('/module-access-requests/{moduleAccessRequest}/reject', [ModuleAccessRequestController::class, 'reject'])->name('module-access-requests.reject');
     });
 
     // 16. តួនាទី និងសិទ្ធិ (Roles and Permissions)

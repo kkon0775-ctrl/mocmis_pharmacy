@@ -4,7 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
-use App\Models\Role;
+use App\Models\ModuleAccessRequest;
+use App\Services\ModuleAccessCatalog;
 use App\Models\User;
 use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class RegisteredUserController extends Controller
      */
     public function create()
     {
-        return view('auth.register');
+        return view('auth.register', ['modules' => app(ModuleAccessCatalog::class)->all()]);
     }
 
     /**
@@ -34,6 +35,8 @@ class RegisteredUserController extends Controller
             'email'                 => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'phone_number'          => ['nullable', 'string', 'max:30'],
             'password'              => ['required', 'confirmed', Rules\Password::defaults()],
+            'module_keys'           => ['required', 'array', 'min:1'],
+            'module_keys.*'         => ['string', 'distinct'],
         ], [
             'name.required'         => 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នក',
             'username.required'     => 'សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (Username)',
@@ -43,9 +46,13 @@ class RegisteredUserController extends Controller
             'email.unique'          => 'អ៊ីមែលនេះត្រូវបានប្រើប្រាស់រួចហើយ',
             'password.required'     => 'សូមបញ្ចូលពាក្យសម្ងាត់',
             'password.confirmed'    => 'ការបញ្ជាក់ពាក្យសម្ងាត់មិនត្រូវគ្នាឡើយ',
+            'module_keys.required'  => 'សូមជ្រើសរើសផ្នែកដែលអ្នកត្រូវការយ៉ាងហោចណាស់មួយ',
+            'module_keys.min'       => 'សូមជ្រើសរើសផ្នែកដែលអ្នកត្រូវការយ៉ាងហោចណាស់មួយ',
         ]);
 
-        $user = DB::transaction(function () use ($request) {
+        $moduleRequests = app(ModuleAccessCatalog::class)->resolve($request->input('module_keys', []));
+
+        $user = DB::transaction(function () use ($request, $moduleRequests) {
             $user = User::create([
                 'name'         => $request->name,
                 'username'     => strtolower(trim($request->username)),
@@ -55,17 +62,23 @@ class RegisteredUserController extends Controller
                 'is_active'    => false,
             ]);
 
-            $defaultRole = Role::where('name', 'pharmacy')->first()
-                ?? Role::where('name', 'viewer')->first();
-
-            if ($defaultRole) {
-                $user->roles()->attach($defaultRole->id);
+            foreach ($moduleRequests as $moduleKey => $module) {
+                foreach ($module['permissions'] as $permission) {
+                    ModuleAccessRequest::firstOrCreate([
+                        'user_id' => $user->id,
+                        'module_key' => $moduleKey,
+                    ], [
+                        'permission_id' => $permission->id,
+                        'status' => 'pending',
+                    ]);
+                }
             }
 
             AuditLog::log('REGISTER', 'Authentication', $user->id, null, [
                 'username' => $user->username,
                 'email'    => $user->email,
-                'role'     => $defaultRole?->name ?? 'none',
+                'role'     => 'none_until_approval',
+                'module_keys' => array_keys($moduleRequests->all()),
                 'status'   => 'pending_activation',
             ]);
 
@@ -75,7 +88,7 @@ class RegisteredUserController extends Controller
         app(TelegramNotificationService::class)->sendUserCreatedSafely(
             $user,
             null,
-            $user->roles->pluck('name')->all()
+            []
         );
 
         return redirect()->route('login')

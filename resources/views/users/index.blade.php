@@ -26,6 +26,9 @@
                     </svg>
                     <span>{{ __('បង្កើតគណនីបុគ្គលិកថ្មី') }}</span>
                 </a>
+                <a href="{{ route('module-access-requests.index') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shadow-md shadow-amber-500/20 active:scale-95 transition-all">
+                    <span>{{ __('សំណើសុំសិទ្ធិ Module') }}</span>
+                </a>
             </div>
             @endif
         </div>

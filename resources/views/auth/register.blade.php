@@ -33,7 +33,7 @@
 </head>
 
 <body class="bg-slate-50 dark:bg-slate-950 font-sans antialiased text-slate-800 dark:text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white relative overflow-x-hidden transition-colors duration-200"
-      x-data="{ showPass: false, showConfirm: false }">
+      x-data="{ showPass: false, showConfirm: false, selectedModules: @js(old('module_keys', [])), moduleKeys: @js(array_keys($modules ?? config('module_access.modules', []))) }">
 
     <!-- Ambient Subtle Background Glows -->
     <div class="fixed top-0 left-0 w-120 h-120 bg-blue-500/10 dark:bg-blue-500/15 rounded-full blur-[140px] pointer-events-none"></div>
@@ -194,6 +194,36 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Requested Modules -->
+                <section class="pt-3" aria-labelledby="module-selection-heading">
+                    <div class="flex items-start justify-between gap-3 mb-3">
+                        <div>
+                            <h2 id="module-selection-heading" class="text-sm font-black text-slate-900 dark:text-white">
+                                {{ __('ជ្រើសរើសផ្នែកដែលអ្នកត្រូវការ (Select Modules You Need)') }} <span class="text-rose-500">*</span>
+                            </h2>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                                {{ __('សិទ្ធិដែលបានជ្រើសរើសនឹងរង់ចាំការអនុម័តពី Administrator មុនពេលប្រើប្រាស់បាន។') }}
+                            </p>
+                        </div>
+                        <span class="shrink-0 rounded-full bg-blue-50 dark:bg-blue-950/50 px-3 py-1 text-[11px] font-bold text-blue-700 dark:text-blue-300" x-text="selectedModules.length + ' selected'"></span>
+                    </div>
+
+                    <div class="flex gap-2 mb-3">
+                        <button type="button" @click="selectedModules = [...moduleKeys]" class="text-[11px] font-bold text-blue-600 hover:underline">{{ __('ជ្រើសរើសទាំងអស់') }}</button>
+                        <span class="text-slate-300">|</span>
+                        <button type="button" @click="selectedModules = []" class="text-[11px] font-bold text-slate-500 hover:underline">{{ __('សម្អាត') }}</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        @foreach (($modules ?? config('module_access.modules', [])) as $key => $module)
+                            <label class="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 p-3 cursor-pointer hover:border-blue-400 transition-colors">
+                                <input type="checkbox" name="module_keys[]" value="{{ $key }}" x-model="selectedModules" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">{{ $module['label'] }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </section>
 
                 <div class="pt-2">
                     <button

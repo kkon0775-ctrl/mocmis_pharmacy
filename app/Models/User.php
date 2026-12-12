@@ -40,6 +40,16 @@ class User extends Authenticatable
         return $this->belongsToMany(Role::class, 'role_user');
     }
 
+    public function directPermissions()
+    {
+        return $this->belongsToMany(Permission::class, 'permission_user');
+    }
+
+    public function moduleAccessRequests()
+    {
+        return $this->hasMany(ModuleAccessRequest::class);
+    }
+
     public function receivings()
     {
         return $this->hasMany(StockReceiving::class, 'received_by');
@@ -79,7 +89,7 @@ class User extends Authenticatable
 
     public function hasPermission(string $permission): bool
     {
-        $this->loadMissing('roles.permissions');
+        $this->loadMissing('roles.permissions', 'directPermissions');
 
         if ($this->isAdmin()) {
             return true;
@@ -91,7 +101,7 @@ class User extends Authenticatable
             }
         }
 
-        return false;
+        return $this->directPermissions->contains('name', $permission);
     }
 
     public function isAdmin(): bool
