@@ -9,6 +9,13 @@ class Supplier extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::saving(function (Supplier $supplier): void {
+            $supplier->name_key = self::nameKey((string) $supplier->name);
+        });
+    }
+
     protected $fillable = [
         'code',
         'name',
@@ -48,5 +55,19 @@ class Supplier extends Model
     public function scopeActive($query)
     {
         return $query->where('status', 'active');
+    }
+
+    public static function nameKey(string $name): string
+    {
+        $normalized = preg_replace('/\s+/u', ' ', trim($name));
+
+        return hash('sha256', mb_strtolower(is_string($normalized) ? $normalized : trim($name), 'UTF-8'));
+    }
+
+    public static function nameExists(string $name, ?int $exceptId = null): bool
+    {
+        return static::where('name_key', self::nameKey($name))
+            ->when($exceptId !== null, fn ($query) => $query->where('id', '!=', $exceptId))
+            ->exists();
     }
 }

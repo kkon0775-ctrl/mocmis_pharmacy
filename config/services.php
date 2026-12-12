@@ -29,8 +29,13 @@ return [
     ],
 
     'telegram' => [
-        'bot_token' => env('9260098866:AAE3h_9hSYMelkZRgaD6leUhkjRsRNiMyqU'),
-        'chat_id' => env('9260098866'),
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+
+        'chat_id' => env('TELEGRAM_CHAT_ID'),
+    ],
+
+    'cron' => [
+        'secret' => env('CRON_SECRET'),
     ],
 
     'slack' => [

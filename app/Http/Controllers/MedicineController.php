@@ -5,7 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Medicine;
 use App\Models\MedicineCategory;
 use App\Models\AuditLog;
+use App\Models\Supplier;
+use Closure;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class MedicineController extends Controller
 {
@@ -47,19 +54,23 @@ class MedicineController extends Controller
     public function create()
     {
         $categories = MedicineCategory::active()->orderBy('name', 'asc')->get();
+        $companies = Supplier::orderBy('name')->get(['id', 'name']);
         $nextCode = Medicine::generateNextCode();
 
-        return view('medicines.create', compact('categories', 'nextCode'));
+        return view('medicines.create', compact('categories', 'companies', 'nextCode'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
+        $this->normalizeBarcode($request);
+
+        $data = $request->validate([
             'name'            => ['required', 'string', 'max:255'],
             'code'            => ['nullable', 'string', 'max:50', 'unique:medicines,code'],
-            'barcode'         => ['nullable', 'string', 'max:100', 'unique:medicines,barcode'],
+            'barcode'         => ['nullable', 'string', 'max:100', Rule::unique('medicines', 'barcode')],
             'generic_name'    => ['nullable', 'string', 'max:255'],
             'brand_name'      => ['nullable', 'string', 'max:255'],
+            'manufacturer_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             'category_id'     => ['required', 'exists:medicine_categories,id'],
             'dosage_form'      => ['nullable', 'string', 'max:100'],
             'strength'         => ['nullable', 'string', 'max:100'],
@@ -73,6 +84,7 @@ class MedicineController extends Controller
             'category_id.required' => 'សូមជ្រើសរើសប្រភេទថ្នាំ',
             'unit.required'        => 'សូមបញ្ចូលឯកតារាប់',
             'barcode.unique'       => 'លេខ Barcode នេះត្រូវបានប្រើសម្រាប់ថ្នាំផ្សេងរួចហើយ',
+            'manufacturer_id.exists' => 'ក្រុមហ៊ុនផលិតដែលបានជ្រើសរើសមិនមានក្នុងប្រព័ន្ធទេ',
         ]);
 
         $code = $request->code;
@@ -82,10 +94,11 @@ class MedicineController extends Controller
 
         $medicine = Medicine::create([
             'code'            => strtoupper(trim($code)),
-            'barcode'         => $request->filled('barcode') ? trim($request->barcode) : null,
+            'barcode'         => $data['barcode'] ?? null,
             'name'            => $request->name,
             'generic_name'    => $request->generic_name,
             'brand_name'      => $request->brand_name,
+            'manufacturer_id' => $data['manufacturer_id'] ?? null,
             'category_id'     => $request->category_id,
             'dosage_form'      => $request->dosage_form,
             'strength'         => $request->strength,
@@ -106,6 +119,7 @@ class MedicineController extends Controller
     {
         $medicine->load([
             'category',
+            'manufacturer',
             'batches.supplier',
             'batches.warehouse',
             'stockMovements.user',
@@ -121,17 +135,22 @@ class MedicineController extends Controller
     public function edit(Medicine $medicine)
     {
         $categories = MedicineCategory::active()->orderBy('name', 'asc')->get();
-        return view('medicines.edit', compact('medicine', 'categories'));
+        $companies = Supplier::orderBy('name')->get(['id', 'name']);
+
+        return view('medicines.edit', compact('medicine', 'categories', 'companies'));
     }
 
     public function update(Request $request, Medicine $medicine)
     {
-        $request->validate([
+        $this->normalizeBarcode($request);
+
+        $data = $request->validate([
             'name'            => ['required', 'string', 'max:255'],
             'code'            => ['required', 'string', 'max:50', 'unique:medicines,code,' . $medicine->id],
-            'barcode'         => ['nullable', 'string', 'max:100', 'unique:medicines,barcode,' . $medicine->id],
+            'barcode'         => ['nullable', 'string', 'max:100', Rule::unique('medicines', 'barcode')->ignore($medicine->id)],
             'generic_name'    => ['nullable', 'string', 'max:255'],
             'brand_name'      => ['nullable', 'string', 'max:255'],
+            'manufacturer_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             'category_id'     => ['required', 'exists:medicine_categories,id'],
             'dosage_form'      => ['nullable', 'string', 'max:100'],
             'strength'         => ['nullable', 'string', 'max:100'],
@@ -140,16 +159,20 @@ class MedicineController extends Controller
             'min_stock_level' => ['required', 'integer', 'min:0'],
             'description'     => ['nullable', 'string'],
             'status'          => ['required', 'in:active,inactive'],
+        ], [
+            'barcode.unique' => 'លេខ Barcode នេះត្រូវបានប្រើសម្រាប់ថ្នាំផ្សេងរួចហើយ',
+            'manufacturer_id.exists' => 'ក្រុមហ៊ុនផលិតដែលបានជ្រើសរើសមិនមានក្នុងប្រព័ន្ធទេ',
         ]);
 
         $old = $medicine->toArray();
 
         $medicine->update([
             'code'            => strtoupper(trim($request->code)),
-            'barcode'         => $request->filled('barcode') ? trim($request->barcode) : null,
+            'barcode'         => array_key_exists('barcode', $data) ? $data['barcode'] : $medicine->barcode,
             'name'            => $request->name,
             'generic_name'    => $request->generic_name,
             'brand_name'      => $request->brand_name,
+            'manufacturer_id' => array_key_exists('manufacturer_id', $data) ? $data['manufacturer_id'] : $medicine->manufacturer_id,
             'category_id'     => $request->category_id,
             'dosage_form'      => $request->dosage_form,
             'strength'         => $request->strength,
@@ -164,6 +187,99 @@ class MedicineController extends Controller
 
         return redirect()->route('medicines.show', $medicine)
             ->with('success', "ព័ត៌មានថ្នាំ «{$medicine->name}» ត្រូវបានកែប្រែដោយជោគជ័យ!");
+    }
+
+    public function generateBarcode(): JsonResponse
+    {
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $barcode = '200' . str_pad((string) random_int(0, 999_999_999), 9, '0', STR_PAD_LEFT);
+            $barcode .= $this->ean13CheckDigit($barcode);
+
+            if (!Medicine::where('barcode', $barcode)->exists()) {
+                return response()->json(['barcode' => $barcode]);
+            }
+        }
+
+        return response()->json([
+            'message' => 'មិនអាចបង្កើត Barcode ថ្មីបានទេ សូមសាកល្បងម្ដងទៀត។',
+        ], 503);
+    }
+
+    public function storeCompany(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => ['required', 'string', 'max:255', $this->uniqueCompanyNameRule()],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'The given data was invalid.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $data = $validator->validated();
+        $name = trim($data['name']);
+
+        $nextNumber = (Supplier::max('id') ?? 0) + 1;
+        do {
+            $code = 'SUP-' . str_pad((string) $nextNumber++, 3, '0', STR_PAD_LEFT);
+        } while (Supplier::where('code', $code)->exists());
+
+        try {
+            $company = Supplier::create([
+                'name' => $name,
+                'code' => $code,
+                'status' => 'active',
+            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            if (Supplier::nameExists($name)) {
+                return response()->json([
+                    'message' => 'The given data was invalid.',
+                    'errors' => [
+                        'name' => ['ក្រុមហ៊ុននេះមានក្នុងបញ្ជីរួចហើយ។ សូមជ្រើសរើសក្រុមហ៊ុនដែលមានស្រាប់។'],
+                    ],
+                ], 422);
+            }
+
+            throw $exception;
+        }
+
+        AuditLog::log('CREATE', 'Suppliers', $company->id, null, $company->toArray());
+
+        return response()->json([
+            'company' => [
+                'id' => $company->id,
+                'name' => $company->name,
+            ],
+        ], 201);
+    }
+
+    private function normalizeBarcode(Request $request): void
+    {
+        $barcode = $request->input('barcode');
+        if (is_string($barcode)) {
+            $barcode = trim($barcode);
+            $request->merge(['barcode' => $barcode === '' ? null : $barcode]);
+        }
+    }
+
+    private function uniqueCompanyNameRule(?int $exceptId = null): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($exceptId): void {
+            if (is_string($value) && Supplier::nameExists($value, $exceptId)) {
+                $fail('ក្រុមហ៊ុននេះមានក្នុងបញ្ជីរួចហើយ។ សូមជ្រើសរើសក្រុមហ៊ុនដែលមានស្រាប់។');
+            }
+        };
+    }
+
+    private function ean13CheckDigit(string $digits): int
+    {
+        $sum = 0;
+        foreach (str_split($digits) as $index => $digit) {
+            $sum += (int) $digit * ($index % 2 === 0 ? 1 : 3);
+        }
+
+        return (10 - ($sum % 10)) % 10;
     }
 
     public function destroy(Medicine $medicine)

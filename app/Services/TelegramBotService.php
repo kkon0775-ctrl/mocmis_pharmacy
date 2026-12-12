@@ -8,42 +8,174 @@ use Illuminate\Support\Facades\Log;
 
 class TelegramBotService
 {
+    private const MAX_ATTEMPTS = 3;
+
     public function sendMessage(string $message): bool
     {
         $token = config('services.telegram.bot_token');
         $chatId = config('services.telegram.chat_id');
 
-        if (!is_string($token) || $token === '' || !is_string($chatId) || $chatId === '') {
-            Log::warning('Telegram configuration missing.');
+        if (!$this->hasConfiguration($token, $chatId)) {
+            Log::warning('Telegram configuration missing.', [
+                'bot_token_configured' => is_string($token) && trim($token) !== '',
+                'chat_id_configured' => is_string($chatId) && trim($chatId) !== '',
+            ]);
+
+            return false;
+        }
+
+        if (!$this->isPrivateChatId(trim($chatId))) {
+            Log::warning('Telegram chat ID must identify a private chat.');
+
+            return false;
+        }
+
+        $lastStatus = 'connection_error';
+
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+            try {
+                $response = Http::timeout(15)
+                    ->post("https://api.telegram.org/bot{$token}/sendMessage", [
+                        'chat_id' => trim($chatId),
+                        'text' => $message,
+                        'parse_mode' => 'HTML',
+                        'disable_web_page_preview' => true,
+                    ]);
+
+                $lastStatus = (string) $response->status();
+
+                if ($response->successful() && $response->json('ok') === true) {
+                    return true;
+                }
+
+                $lastStatus = (string) $response->status();
+                Log::warning('Telegram send failed.', [
+                    'attempt' => $attempt,
+                    'status' => $response->status(),
+                    'error_code' => $response->json('error_code'),
+                ]);
+
+                if (!$this->isRetryableStatus($response->status())) {
+                    break;
+                }
+
+                if ($attempt < self::MAX_ATTEMPTS) {
+                    $this->waitBeforeRetry($attempt, $response->header('Retry-After'));
+                }
+            } catch (ConnectionException $exception) {
+                Log::warning('Telegram connection error.', [
+                    'attempt' => $attempt,
+                    'exception' => $exception::class,
+                ]);
+                $lastStatus = 'connection_error';
+                if ($attempt < self::MAX_ATTEMPTS) {
+                    $this->waitBeforeRetry($attempt);
+                }
+            } catch (\Throwable $exception) {
+                Log::warning('Telegram request exception.', [
+                    'attempt' => $attempt,
+                    'exception' => $exception::class,
+                ]);
+                $lastStatus = 'exception';
+                break;
+            }
+        }
+
+        Log::error('Telegram send exhausted retries.', [
+            'final_status' => $lastStatus,
+        ]);
+
+        return false;
+    }
+
+    public function checkConnection(): bool
+    {
+        $token = config('services.telegram.bot_token');
+        $chatId = config('services.telegram.chat_id');
+
+        if (!$this->hasConfiguration($token, $chatId)) {
+            Log::warning('Telegram configuration missing.', [
+                'bot_token_configured' => is_string($token) && trim($token) !== '',
+                'chat_id_configured' => is_string($chatId) && trim($chatId) !== '',
+            ]);
+
+            return false;
+        }
+
+        if (!$this->isPrivateChatId(trim($chatId))) {
+            Log::warning('Telegram chat ID must identify a private chat.');
 
             return false;
         }
 
         try {
-            $response = Http::timeout(15)
-                ->post("https://api.telegram.org/bot{$token}/sendMessage", [
-                    'chat_id' => $chatId,
-                    'text' => $message,
-                    'parse_mode' => 'HTML',
-                    'disable_web_page_preview' => true,
+            $botResponse = Http::timeout(10)->get("https://api.telegram.org/bot{$token}/getMe");
+            if (!$botResponse->successful() || $botResponse->json('ok') !== true) {
+                Log::warning('Telegram connection check failed.', ['step' => 'get_me', 'status' => $botResponse->status()]);
+
+                return false;
+            }
+
+            $chatResponse = Http::timeout(10)->get(
+                "https://api.telegram.org/bot{$token}/getChat",
+                ['chat_id' => trim($chatId)]
+            );
+
+            if (
+                !$chatResponse->successful()
+                || $chatResponse->json('ok') !== true
+                || $chatResponse->json('result.type') !== 'private'
+            ) {
+                Log::warning('Telegram connection check failed.', [
+                    'step' => 'get_chat',
+                    'status' => $chatResponse->status(),
+                    'private_chat' => $chatResponse->json('result.type') === 'private',
                 ]);
-        } catch (ConnectionException $exception) {
-            Log::error('Telegram connection error.', [
+
+                return false;
+            }
+
+            return true;
+        } catch (\Throwable $exception) {
+            Log::warning('Telegram connection check raised an exception.', [
                 'exception' => $exception::class,
             ]);
 
             return false;
         }
+    }
 
-        if (!$response->successful() || $response->json('ok') !== true) {
-            Log::error('Telegram send failed.', [
-                'status' => $response->status(),
-                'error_code' => $response->json('error_code'),
-            ]);
+    private function hasConfiguration(mixed $token, mixed $chatId): bool
+    {
+        return is_string($token)
+            && trim($token) !== ''
+            && is_string($chatId)
+            && trim($chatId) !== '';
+    }
 
-            return false;
+    private function isPrivateChatId(string $chatId): bool
+    {
+        return preg_match('/^[1-9][0-9]{0,19}$/D', $chatId) === 1;
+    }
+
+    private function isRetryableStatus(int $status): bool
+    {
+        return in_array($status, [408, 425, 429], true) || $status >= 500;
+    }
+
+    private function waitBeforeRetry(int $attempt, ?string $retryAfter = null): void
+    {
+        $delaySeconds = is_string($retryAfter) && ctype_digit($retryAfter)
+            ? min(2, (int) $retryAfter)
+            : min(2, 0.25 * $attempt);
+
+        if ($delaySeconds > 0) {
+            usleep((int) ($delaySeconds * 1_000_000));
         }
+    }
 
-        return true;
+    public static function escape(string|int|float|null $value): string
+    {
+        return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 }

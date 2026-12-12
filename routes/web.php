@@ -10,6 +10,7 @@ use App\Http\Controllers\MedicineBatchController;
 use App\Http\Controllers\MedicineCategoryController;
 use App\Http\Controllers\MedicineController;
 use App\Http\Controllers\MedicineRequestController;
+use App\Http\Controllers\PharmacyCronController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
@@ -33,6 +34,7 @@ use Illuminate\Support\Facades\Route;
 
 // Language Switcher Route
 Route::get('/lang/{locale}', [LanguageController::class, 'switch'])->name('lang.switch');
+Route::get('/api/cron/pharmacy-alerts', PharmacyCronController::class)->name('cron.pharmacy-alerts');
 
 // Landing Page
 Route::get('/', function () {
@@ -49,6 +51,12 @@ Route::middleware(['auth', 'active_user'])->group(function () {
     Route::delete('/calendar-events/{calendarEvent}', [CalendarEventController::class, 'destroy'])->name('calendar-events.destroy');
 
     // 2. គ្រប់គ្រងឱសថ (Medicine Management)
+    Route::middleware('permission:medicines.create|medicines.edit')->group(function () {
+        Route::get('/medicines/barcode/generate', [MedicineController::class, 'generateBarcode'])
+            ->name('medicines.barcode.generate');
+        Route::post('/medicines/companies', [MedicineController::class, 'storeCompany'])
+            ->name('medicines.companies.store');
+    });
     Route::middleware('permission:medicines.create')->group(function () {
         Route::get('/medicines/create', [MedicineController::class, 'create'])->name('medicines.create');
         Route::post('/medicines', [MedicineController::class, 'store'])->name('medicines.store');

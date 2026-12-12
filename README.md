@@ -56,3 +56,50 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## OMCMIS Telegram Pharmacy Alerts
+
+### Environment
+
+Set these variable names in the local environment and the Vercel Production environment:
+
+```env
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+CRON_SECRET=
+```
+
+Use a private chat ID. The `telegram:check-connection` command validates bot access and verifies that the target is a private chat without sending a message. Never commit credentials or expose them in logs, views, JavaScript, or API responses.
+
+### Database migrations
+
+The notification log, claim lease, and shared cron-lock tables are created by forward-only migrations. Review the migration ledger and schema before applying them; do not apply Production migrations without separate approval.
+
+### Commands
+
+```bash
+php artisan telegram:check-connection
+php artisan pharmacy:check-expiry
+php artisan pharmacy:monthly-report
+php artisan pharmacy:yearly-report
+```
+
+The expiry command checks exact 30-, 15-, 7-, 3-, and 1-day intervals plus already-expired batches. Report commands cover the previous completed month or year. Re-running them is safe because notification idempotency keys are stored in the database.
+
+### Local Laragon testing
+
+Automated tests use an in-memory SQLite database and mocked Telegram HTTP requests. They never send real messages or access Production:
+
+```bash
+php artisan test tests/Unit/TelegramBotServiceTest.php tests/Feature/TelegramNotificationTest.php
+```
+
+### Scheduling
+
+Vercel Cron is the sole production trigger for Telegram alerts. It invokes the authenticated endpoints daily at 01:00 UTC (08:00 Asia/Phnom_Penh), monthly on day one at 01:00 UTC, and yearly on January 1 at 01:00 UTC. Each endpoint uses a database-backed expiring lock shared across serverless instances. Do not configure Laravel Scheduler to run these same Telegram commands. Configure the required environment variables and database connection in the correct Vercel project before enabling production scheduling.
+
+### Tests
+
+```bash
+php artisan test
+```

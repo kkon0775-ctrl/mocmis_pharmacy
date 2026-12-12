@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\StockAdjustment;
 use App\Models\StockAdjustmentItem;
 use App\Models\StockMovement;
+use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -174,6 +175,10 @@ class StockAdjustmentController extends Controller
             return back()->withInput()->withErrors(['items' => $e->getMessage()]);
         }
 
+        if ($adjustment->status === 'approved') {
+            app(TelegramNotificationService::class)->sendStockAdjustmentSafely($adjustment);
+        }
+
         $msg = $adjustment->status === 'pending'
             ? "ប័ណ្ណកែតម្រូវស្តុក «{$adjustment->adjustment_number}» ត្រូវបានបង្កើត និងកំពុងរង់ចាំការអនុម័ត!"
             : "ប័ណ្ណកែតម្រូវស្តុក «{$adjustment->adjustment_number}» ត្រូវបានរក្សាទុក និងកែសម្រួលស្តុកដោយជោគជ័យ!";
@@ -225,6 +230,8 @@ class StockAdjustmentController extends Controller
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        app(TelegramNotificationService::class)->sendStockAdjustmentSafely($adjustment);
 
         return back()->with('success', "ប័ណ្ណកែតម្រូវស្តុក «{$adjustment->adjustment_number}» ត្រូវបានអនុម័ត និងកែប្រែស្តុករួចរាល់!");
     }

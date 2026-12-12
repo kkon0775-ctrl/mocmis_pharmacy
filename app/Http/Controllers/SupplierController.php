@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Supplier;
 use App\Models\AuditLog;
+use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -41,7 +42,11 @@ class SupplierController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'name'           => ['required', 'string', 'max:255'],
+            'name'           => ['required', 'string', 'max:255', function ($attribute, $value, $fail) {
+                if (is_string($value) && Supplier::nameExists($value)) {
+                    $fail('ឈ្មោះក្រុមហ៊ុននេះមានក្នុងប្រព័ន្ធរួចហើយ');
+                }
+            }],
             'logo'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'code'           => ['nullable', 'string', 'max:50', 'unique:suppliers,code'],
             'contact_person' => ['nullable', 'string', 'max:255'],
@@ -83,7 +88,12 @@ class SupplierController extends Controller
             'status'         => $request->status,
         ]);
 
-        AuditLog::log('CREATE', 'Suppliers', $supplier->id, null, $supplier->toArray());
+        $auditLog = AuditLog::log('CREATE', 'Suppliers', $supplier->id, null, $supplier->toArray());
+        app(TelegramNotificationService::class)->sendSupplierEventSafely(
+            $supplier,
+            'created',
+            'audit-' . $auditLog->id
+        );
 
         return redirect()->route('suppliers.show', $supplier)
             ->with('success', "អ្នកផ្គត់ផ្គង់ «{$supplier->name}» ត្រូវបានបង្កើតដោយជោគជ័យ!");
@@ -107,7 +117,11 @@ class SupplierController extends Controller
     public function update(Request $request, Supplier $supplier)
     {
         $request->validate([
-            'name'           => ['required', 'string', 'max:255'],
+            'name'           => ['required', 'string', 'max:255', function ($attribute, $value, $fail) use ($supplier) {
+                if (is_string($value) && Supplier::nameExists($value, $supplier->id)) {
+                    $fail('ឈ្មោះក្រុមហ៊ុននេះមានក្នុងប្រព័ន្ធរួចហើយ');
+                }
+            }],
             'logo'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
             'remove_logo'    => ['nullable', 'boolean'],
             'code'           => ['required', 'string', 'max:50', 'unique:suppliers,code,' . $supplier->id],
@@ -149,7 +163,15 @@ class SupplierController extends Controller
             'status'         => $request->status,
         ]);
 
-        AuditLog::log('UPDATE', 'Suppliers', $supplier->id, $old, $supplier->toArray());
+        $auditLog = AuditLog::log('UPDATE', 'Suppliers', $supplier->id, $old, $supplier->toArray());
+        $event = ($old['status'] ?? null) === 'active' && $supplier->status === 'inactive'
+            ? 'deactivated'
+            : 'updated';
+        app(TelegramNotificationService::class)->sendSupplierEventSafely(
+            $supplier,
+            $event,
+            'audit-' . $auditLog->id
+        );
 
         return redirect()->route('suppliers.show', $supplier)
             ->with('success', "ព័ត៌មានអ្នកផ្គត់ផ្គង់ «{$supplier->name}» ត្រូវបានកែប្រែដោយជោគជ័យ!");
@@ -159,6 +181,13 @@ class SupplierController extends Controller
     {
         if ($supplier->receivings()->exists()) {
             $supplier->update(['status' => 'inactive']);
+            $auditLog = AuditLog::log('DEACTIVATE', 'Suppliers', $supplier->id, null, ['status' => 'inactive']);
+            app(TelegramNotificationService::class)->sendSupplierEventSafely(
+                $supplier,
+                'deactivated',
+                'audit-' . $auditLog->id
+            );
+
             return back()->with('info', "អ្នកផ្គត់ផ្គង់ «{$supplier->name}» មានប្រវត្តិនៃការផ្គត់ផ្គង់ថ្នាំចូលឃ្លាំង ដូច្នេះត្រូវបានប្តូរស្ថានភាពទៅជា អសកម្ម (Inactive) ដើម្បីរក្សាប្រវត្តិទិន្នន័យ។");
         }
 
@@ -168,7 +197,12 @@ class SupplierController extends Controller
         }
         $supplier->delete();
 
-        AuditLog::log('DELETE', 'Suppliers', null, ['name' => $name]);
+        $auditLog = AuditLog::log('DELETE', 'Suppliers', null, ['name' => $name]);
+        app(TelegramNotificationService::class)->sendSupplierEventSafely(
+            $supplier,
+            'deleted',
+            'audit-' . $auditLog->id
+        );
 
         return redirect()->route('suppliers.index')
             ->with('success', "អ្នកផ្គត់ផ្គង់ «{$name}» ត្រូវបានលុបចេញដោយជោគជ័យ!");

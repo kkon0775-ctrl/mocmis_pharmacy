@@ -26,7 +26,13 @@
                 </div>
             @endif
 
-            <form action="{{ route('medicines.store') }}" method="POST" class="space-y-7">
+            <form
+                action="{{ route('medicines.store') }}"
+                method="POST"
+                class="space-y-7"
+                x-data="{ submitting: false }"
+                @submit="if (submitting) $event.preventDefault(); else submitting = true"
+            >
                 @csrf
 
                 <!-- Section 1: Essential Information -->
@@ -287,20 +293,11 @@
                             >
                         </div>
 
-                        <!-- Barcode (Optional LASA Aid) -->
-                        <div>
-                            <label for="barcode" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                                លេខ Barcode (សម្គាល់បន្ថែម - Optional)
-                            </label>
-                            <input
-                                id="barcode"
-                                type="text"
-                                name="barcode"
-                                value="{{ old('barcode') }}"
-                                placeholder="ស្កេន ឬវាយលេខ Barcode ប្រអប់ថ្នាំ..."
-                                class="w-full px-4 py-2.5 text-sm font-mono bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
-                            >
-                        </div>
+                        @include('medicines.partials.company-barcode-fields', [
+                            'companies' => $companies,
+                            'selectedCompanyId' => old('manufacturer_id', ''),
+                            'barcodeValue' => old('barcode', ''),
+                        ])
 
                         <!-- Physical Appearance / Color Notes (LASA Prevention) -->
                         <div>
@@ -353,8 +350,9 @@
                     <a href="{{ route('medicines.index') }}" class="px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                         {{ __('បោះបង់') }}
                     </a>
-                    <button type="submit" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition-all active:scale-95">
-                        {{ __('រក្សាទុកថ្នាំ') }}
+                    <button type="submit" :disabled="submitting" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition-all active:scale-95">
+                        <span x-show="!submitting">{{ __('រក្សាទុកថ្នាំ') }}</span>
+                        <span x-show="submitting">កំពុងរក្សាទុក...</span>
                     </button>
                 </div>
 

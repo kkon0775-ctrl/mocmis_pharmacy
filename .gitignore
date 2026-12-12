@@ -27,3 +27,8 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /.env.localdemo
+/storage/backups/
+/.agents/skills/gravitas/
+
+.vercel
+.env*

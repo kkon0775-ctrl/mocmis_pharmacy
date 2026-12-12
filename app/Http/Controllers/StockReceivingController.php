@@ -12,6 +12,7 @@ use App\Models\StockReceiving;
 use App\Models\StockReceivingItem;
 use App\Models\Supplier;
 use App\Models\Warehouse;
+use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +28,8 @@ class StockReceivingController extends Controller
             $search = trim($request->search);
             $query->where(function ($q) use ($search) {
                 $q->where('receiving_number', 'like', "%{$search}%")
-                  ->orWhere('invoice_bill_number', 'like', "%{$search}%")
-                  ->orWhereHas('supplier', fn ($sq) => $sq->where('name', 'like', "%{$search}%"));
+                    ->orWhere('invoice_bill_number', 'like', "%{$search}%")
+                    ->orWhereHas('supplier', fn($sq) => $sq->where('name', 'like', "%{$search}%"));
             });
         }
 
@@ -37,7 +38,7 @@ class StockReceivingController extends Controller
         }
 
         if ($request->filled('category_id')) {
-            $query->whereHas('items.medicine', fn ($mq) => $mq->where('category_id', $request->category_id));
+            $query->whereHas('items.medicine', fn($mq) => $mq->where('category_id', $request->category_id));
         }
 
         if ($request->filled('verification_status')) {
@@ -62,15 +63,15 @@ class StockReceivingController extends Controller
     public function create()
     {
         $suppliers = Supplier::active()
-            ->with(['batches' => fn ($q) => $q->with('medicine')->latest('id')])
+            ->with(['batches' => fn($q) => $q->with('medicine')->latest('id')])
             ->orderBy('name', 'asc')
             ->get();
         $categories = MedicineCategory::active()
-            ->with(['medicines' => fn ($q) => $q->active()->orderBy('name', 'asc')])
+            ->with(['medicines' => fn($q) => $q->active()->orderBy('name', 'asc')])
             ->orderBy('name', 'asc')
             ->get();
         $medicines = Medicine::active()
-            ->with(['category', 'batches' => fn ($q) => $q->latest('id')])
+            ->with(['category', 'batches' => fn($q) => $q->latest('id')])
             ->orderBy('name', 'asc')
             ->get();
         $warehouses = Warehouse::active()->orderedForSelection()->get();
@@ -97,7 +98,7 @@ class StockReceivingController extends Controller
             'notes'               => ['nullable', 'string'],
             'items'               => ['required', 'array', 'min:1'],
             'items.*.medicine_id' => ['required', 'exists:medicines,id'],
-            'items.*.batch_number'=> ['required', 'string', 'max:100'],
+            'items.*.batch_number' => ['required', 'string', 'max:100'],
             'items.*.mfg_date'    => ['nullable', 'date'],
             'items.*.exp_date'    => ['required', 'date', 'after:today'],
             'items.*.quantity'    => ['required', 'integer', 'min:1'],
@@ -106,7 +107,7 @@ class StockReceivingController extends Controller
             'supplier_id.required'         => 'សូមជ្រើសរើសអ្នកផ្គត់ផ្គង់',
             'receiving_date.required'      => 'សូមបញ្ជាក់កាលបរិច្ឆេទទទួលចូល',
             'items.required'               => 'សូមបញ្ចូលថ្នាំយ៉ាងហោចណាស់មួយមុខ',
-            'items.*.batch_number.required'=> 'សូមបញ្ជាក់លេខ Batch សម្រាប់ថ្នាំនីមួយៗ',
+            'items.*.batch_number.required' => 'សូមបញ្ជាក់លេខ Batch សម្រាប់ថ្នាំនីមួយៗ',
             'items.*.exp_date.required'    => 'សូមបញ្ជាក់កាលបរិច្ឆេទផុតកំណត់',
             'items.*.exp_date.after'       => 'កាលបរិច្ឆេទផុតកំណត់ត្រូវតែនៅថ្ងៃអនាគត (មិនទាន់ផុតកំណត់)',
             'items.*.quantity.min'         => 'ចំនួនទទួលត្រូវតែចាប់ពី ១ ឡើងទៅ',
@@ -181,6 +182,10 @@ class StockReceivingController extends Controller
             return back()->withInput()->withErrors(['receiving_error' => $e->getMessage()]);
         }
 
+        if ($receiving->status === 'completed' && $receiving->verification_status === 'verified') {
+            DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockInSafely($receiving));
+        }
+
         $message = $receiving->verification_status === 'pending'
             ? "ប័ណ្ណទទួលថ្នាំ «{$receiving->receiving_number}» ត្រូវបានកត់ត្រា និងកំពុងរង់ចាំការផ្ទៀងផ្ទាត់មុនបញ្ចូលស្តុក!"
             : "ប័ណ្ណទទួលថ្នាំចូល «{$receiving->receiving_number}» ត្រូវបានកត់ត្រា និងបញ្ចូលស្តុកដោយជោគជ័យ!";
@@ -227,6 +232,8 @@ class StockReceivingController extends Controller
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockInSafely($receiving));
 
         return back()->with('success', "ប័ណ្ណទទួល «{$receiving->receiving_number}» ត្រូវបានផ្ទៀងផ្ទាត់ និងបញ្ចូលក្នុងស្តុករួចរាល់!");
     }
@@ -324,6 +331,8 @@ class StockReceivingController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockCancellationSafely($receiving));
+
         return back()->with('success', "ប័ណ្ណទទួល «{$receiving->receiving_number}» ត្រូវបានបោះបង់ដោយសុវត្ថិភាព!");
     }
 
@@ -341,7 +350,7 @@ class StockReceivingController extends Controller
 
             $existing = MedicineBatch::where('medicine_id', $itemData['medicine_id'])
                 ->where('batch_number', $batchNumber)
-                ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+                ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
                 ->first();
 
             if ($existing && $existing->expiration_date->toDateString() !== $expDate) {
@@ -367,7 +376,7 @@ class StockReceivingController extends Controller
 
             $batch = MedicineBatch::where('medicine_id', $medicine->id)
                 ->where('batch_number', $batchNumber)
-                ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+                ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
                 ->lockForUpdate()
                 ->first();
 

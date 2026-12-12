@@ -11,6 +11,7 @@ use App\Models\StockIssuing;
 use App\Models\StockIssuingItem;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
+use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,8 +27,8 @@ class StockIssuingController extends Controller
             $search = trim($request->search);
             $query->where(function ($q) use ($search) {
                 $q->where('issuing_number', 'like', "%{$search}%")
-                  ->orWhere('receiving_department', 'like', "%{$search}%")
-                  ->orWhere('purpose', 'like', "%{$search}%");
+                    ->orWhere('receiving_department', 'like', "%{$search}%")
+                    ->orWhere('purpose', 'like', "%{$search}%");
             });
         }
 
@@ -40,7 +41,7 @@ class StockIssuingController extends Controller
         }
 
         if ($request->filled('category_id')) {
-            $query->whereHas('items.medicine', fn ($mq) => $mq->where('category_id', $request->category_id));
+            $query->whereHas('items.medicine', fn($mq) => $mq->where('category_id', $request->category_id));
         }
 
         if ($request->filled('from_date')) {
@@ -63,11 +64,11 @@ class StockIssuingController extends Controller
         $medicines = Medicine::active()
             ->with(['category', 'activeBatches'])
             ->get()
-            ->filter(fn ($m) => $m->available_stock > 0)
+            ->filter(fn($m) => $m->available_stock > 0)
             ->values();
 
         $categories = MedicineCategory::active()
-            ->with(['medicines' => fn ($q) => $q->active()->with('activeBatches')->orderBy('name', 'asc')])
+            ->with(['medicines' => fn($q) => $q->active()->with('activeBatches')->orderBy('name', 'asc')])
             ->orderBy('name', 'asc')
             ->get();
 
@@ -181,6 +182,10 @@ class StockIssuingController extends Controller
             return back()->withInput()->withErrors(['stock_error' => $e->getMessage()]);
         }
 
+        if ($issuing->status === 'completed' && $issuing->approval_status === 'approved') {
+            DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockOutSafely($issuing));
+        }
+
         $msg = $issuing->approval_status === 'pending'
             ? "សំណើបញ្ចេញថ្នាំ «{$issuing->issuing_number}» ត្រូវបានបង្កើត និងកំពុងរង់ចាំការអនុម័ត!"
             : "ប័ណ្ណបញ្ចេញថ្នាំ «{$issuing->issuing_number}» ត្រូវបានដំណើរការ និងកាត់ស្តុកតាមគោលការណ៍ FEFO ដោយជោគជ័យ!";
@@ -226,6 +231,8 @@ class StockIssuingController extends Controller
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockOutSafely($issuing));
 
         return back()->with('success', "ប័ណ្ណបញ្ចេញ «{$issuing->issuing_number}» ត្រូវបានអនុម័ត និងកាត់ស្តុកតាម FEFO រួចរាល់!");
     }
@@ -317,6 +324,8 @@ class StockIssuingController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        DB::afterCommit(fn() => app(TelegramNotificationService::class)->sendStockCancellationSafely($issuing));
+
         return back()->with('success', "ប័ណ្ណបញ្ចេញ «{$issuing->issuing_number}» ត្រូវបានបោះបង់ និងសងស្តុកត្រឡប់វិញដោយជោគជ័យ!");
     }
 
@@ -336,7 +345,7 @@ class StockIssuingController extends Controller
             if (!empty($itemData['batch_id'])) {
                 $batch = MedicineBatch::where('id', $itemData['batch_id'])
                     ->where('medicine_id', $medicine->id)
-                    ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+                    ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
                     ->firstOrFail();
 
                 if ($batch->expiration_date <= $today) {
@@ -348,7 +357,7 @@ class StockIssuingController extends Controller
                 }
             } else {
                 $totalAvailable = (int) MedicineBatch::where('medicine_id', $medicine->id)
-                    ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+                    ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
                     ->where('status', 'active')
                     ->where('remaining_quantity', '>', 0)
                     ->where('expiration_date', '>', $today)
@@ -372,7 +381,7 @@ class StockIssuingController extends Controller
             if (!empty($itemData['batch_id'])) {
                 $batch = MedicineBatch::where('id', $itemData['batch_id'])
                     ->where('medicine_id', $medicine->id)
-                    ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+                    ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
                     ->lockForUpdate()
                     ->firstOrFail();
 
@@ -382,7 +391,7 @@ class StockIssuingController extends Controller
 
                 if (Setting::getBool('enable_fefo_enforcement', true)) {
                     $earlierBatch = MedicineBatch::where('medicine_id', $medicine->id)
-                        ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+                        ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
                         ->where('status', 'active')
                         ->where('remaining_quantity', '>', 0)
                         ->where('expiration_date', '>', $today)
@@ -402,7 +411,7 @@ class StockIssuingController extends Controller
                 $this->deductFromBatch($stockIssuing, $medicine, $batch, $qtyToIssue, $stockIssuing->issuing_date->toDateString(), $itemData['notes'] ?? null, $actorUserId);
             } else {
                 $batches = MedicineBatch::where('medicine_id', $medicine->id)
-                    ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+                    ->when($warehouseId, fn($q) => $q->where('warehouse_id', $warehouseId))
                     ->where('status', 'active')
                     ->where('remaining_quantity', '>', 0)
                     ->where('expiration_date', '>', $today)

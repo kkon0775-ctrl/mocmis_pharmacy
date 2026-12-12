@@ -9,6 +9,7 @@ use App\Models\MedicineRequestItem;
 use App\Models\Setting;
 use App\Models\StockIssuingItem;
 use App\Models\Warehouse;
+use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -161,6 +162,10 @@ class MedicineRequestController extends Controller
             return $medRequest;
         });
 
+        if ($medRequest->status === 'submitted') {
+            app(TelegramNotificationService::class)->sendMedicineRequestSafely($medRequest);
+        }
+
         return redirect()->route('requests.show', $medRequest)
             ->with('success', "ប័ណ្ណសំណើថ្នាំ «{$medRequest->request_number}» ត្រូវបានរក្សាទុកដោយជោគជ័យ!");
     }
@@ -207,7 +212,7 @@ class MedicineRequestController extends Controller
         $usageByMedicine = $this->usageByMedicine90d();
 
         try {
-            DB::transaction(function () use ($request, $medicineRequest, $usageByMedicine) {
+            $newStatus = DB::transaction(function () use ($request, $medicineRequest, $usageByMedicine) {
                 $locked = MedicineRequest::where('id', $medicineRequest->id)->lockForUpdate()->firstOrFail();
 
                 if ($locked->status !== 'draft') {
@@ -254,10 +259,16 @@ class MedicineRequestController extends Controller
                     'status'         => $newStatus,
                     'items_count'    => count($request->items),
                 ]);
+
+                return $newStatus;
             });
         } catch (\Exception $e) {
             return redirect()->route('requests.show', $medicineRequest)
                 ->with('error', $e->getMessage());
+        }
+
+        if ($newStatus === 'submitted') {
+            app(TelegramNotificationService::class)->sendMedicineRequestSafely($medicineRequest);
         }
 
         return redirect()->route('requests.show', $medicineRequest)
@@ -317,6 +328,8 @@ class MedicineRequestController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        app(TelegramNotificationService::class)->sendMedicineRequestSafely($medicineRequest);
+
         return back()->with('success', "សំណើ «{$medicineRequest->request_number}» ត្រូវបានបញ្ជូនសុំការអនុម័ត!");
     }
 
@@ -358,6 +371,8 @@ class MedicineRequestController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        app(TelegramNotificationService::class)->sendMedicineRequestSafely($medicineRequest);
+
         return back()->with('success', "សំណើថ្នាំ «{$medicineRequest->request_number}» ត្រូវបានអនុម័តដោយជោគជ័យ!");
     }
 
@@ -394,6 +409,8 @@ class MedicineRequestController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        app(TelegramNotificationService::class)->sendMedicineRequestSafely($medicineRequest);
+
         return back()->with('info', "សំណើ «{$medicineRequest->request_number}» ត្រូវបានបដិសេធ!");
     }
 
@@ -413,6 +430,8 @@ class MedicineRequestController extends Controller
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        app(TelegramNotificationService::class)->sendMedicineRequestSafely($medicineRequest);
 
         return back()->with('success', "សំណើ «{$medicineRequest->request_number}» ត្រូវបានសម្គាល់ថាបំពេញរួចរាល់!");
     }
