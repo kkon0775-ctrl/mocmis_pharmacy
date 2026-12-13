@@ -28,8 +28,8 @@ class TelegramBotService
             return false;
         }
 
-        if (!$this->isPrivateChatId(trim($chatId))) {
-            Log::warning('Telegram chat ID must identify a private chat.');
+        if (!$this->isSupportedChatId(trim($chatId))) {
+            Log::warning('Telegram chat ID is invalid.');
             $this->lastFailureCategory = 'invalid_chat_id';
 
             return false;
@@ -117,8 +117,8 @@ class TelegramBotService
             return false;
         }
 
-        if (!$this->isPrivateChatId(trim($chatId))) {
-            Log::warning('Telegram chat ID must identify a private chat.');
+        if (!$this->isSupportedChatId(trim($chatId))) {
+            Log::warning('Telegram chat ID is invalid.');
             $this->lastFailureCategory = 'invalid_chat_id';
 
             return false;
@@ -141,13 +141,13 @@ class TelegramBotService
             if (
                 !$chatResponse->successful()
                 || $chatResponse->json('ok') !== true
-                || $chatResponse->json('result.type') !== 'private'
+                || !in_array($chatResponse->json('result.type'), ['private', 'group', 'supergroup', 'channel'], true)
             ) {
                 $this->lastFailureCategory = 'telegram_api';
                 Log::warning('Telegram connection check failed.', [
                     'step' => 'get_chat',
                     'status' => $chatResponse->status(),
-                    'private_chat' => $chatResponse->json('result.type') === 'private',
+                    'chat_type' => $chatResponse->json('result.type'),
                 ]);
 
                 return false;
@@ -172,9 +172,9 @@ class TelegramBotService
             && trim($chatId) !== '';
     }
 
-    private function isPrivateChatId(string $chatId): bool
+    private function isSupportedChatId(string $chatId): bool
     {
-        return preg_match('/^[1-9][0-9]{0,19}$/D', $chatId) === 1;
+        return preg_match('/^-?[1-9][0-9]{0,19}$/D', $chatId) === 1;
     }
 
     private function isRetryableStatus(int $status): bool

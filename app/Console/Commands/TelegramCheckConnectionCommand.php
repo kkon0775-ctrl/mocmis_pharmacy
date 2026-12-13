@@ -9,7 +9,7 @@ class TelegramCheckConnectionCommand extends Command
 {
     protected $signature = 'telegram:check-connection';
 
-    protected $description = 'Check Telegram bot access to the configured private chat without sending a message';
+    protected $description = 'Check Telegram bot access to the configured chat without sending a message';
 
     public function handle(TelegramBotService $telegram): int
     {
@@ -19,7 +19,7 @@ class TelegramCheckConnectionCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info('Telegram bot and private chat are reachable. No message was sent.');
+        $this->info('Telegram bot and configured chat are reachable. No message was sent.');
 
         return self::SUCCESS;
     }

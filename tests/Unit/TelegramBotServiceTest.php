@@ -147,7 +147,7 @@ class TelegramBotServiceTest extends TestCase
         ]);
 
         $this->artisan('telegram:check-connection')
-            ->expectsOutput('Telegram bot and private chat are reachable. No message was sent.')
+            ->expectsOutput('Telegram bot and configured chat are reachable. No message was sent.')
             ->assertExitCode(0);
 
         Http::assertNotSent(fn (Request $request): bool =>
@@ -155,17 +155,22 @@ class TelegramBotServiceTest extends TestCase
         );
     }
 
-    public function test_connection_check_rejects_non_private_chat_ids_without_http_requests(): void
+    public function test_connection_check_supports_group_chat_ids(): void
     {
         config([
             'services.telegram.bot_token' => 'test-token',
             'services.telegram.chat_id' => '-100123',
         ]);
-        Log::shouldReceive('warning')->once()->with('Telegram chat ID must identify a private chat.');
-        Http::fake();
+        Http::fake([
+            'https://api.telegram.org/bottest-token/getMe' => Http::response(['ok' => true], 200),
+            'https://api.telegram.org/bottest-token/getChat*' => Http::response([
+                'ok' => true,
+                'result' => ['type' => 'supergroup'],
+            ], 200),
+        ]);
 
-        $this->assertFalse(app(TelegramBotService::class)->checkConnection());
-        Http::assertNothingSent();
+        $this->assertTrue(app(TelegramBotService::class)->checkConnection());
+        Http::assertSentCount(2);
     }
 
     public static function telegramErrorStatuses(): array

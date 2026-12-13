@@ -68,7 +68,7 @@ TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 ```
 
-Use a private chat ID. Never commit the bot token or expose it in logs, views, JavaScript, or API responses.
+Use a private, group, or supergroup chat ID. Never commit the bot token or expose it in logs, views, JavaScript, or API responses.
 
 ### Database migration
 
