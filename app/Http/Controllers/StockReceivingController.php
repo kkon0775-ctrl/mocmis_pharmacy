@@ -16,6 +16,7 @@ use App\Models\Warehouse;
 use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,19 @@ class StockReceivingController extends Controller
 {
     public function index(Request $request)
     {
-        $query = StockReceiving::with(['supplier', 'warehouse', 'receiver', 'verifier', 'items.medicine.category']);
+        $query = StockReceiving::select([
+                'id', 'receiving_number', 'supplier_id', 'warehouse_id', 'received_by', 'verified_by',
+                'receiving_date', 'invoice_bill_number', 'total_amount', 'status', 'verification_status',
+                'verification_notes', 'created_at',
+            ])
+            ->with([
+                'supplier:id,name',
+                'warehouse:id,name,code',
+                'receiver:id,name',
+                'verifier:id,name',
+                'items:id,stock_receiving_id,medicine_id,batch_number,expiration_date,quantity',
+                'items.medicine:id,name,disease_indication',
+            ]);
 
         if ($request->filled('search')) {
             $search = trim($request->search);
@@ -56,8 +69,12 @@ class StockReceivingController extends Controller
         }
 
         $receivings = $query->latest('receiving_date')->latest('id')->paginate(12)->withQueryString();
-        $suppliers = Supplier::active()->orderBy('name', 'asc')->get();
-        $categories = MedicineCategory::active()->orderBy('name', 'asc')->get();
+        $suppliers = Cache::remember('receivings.filter.suppliers', now()->addMinutes(5), fn () =>
+            Supplier::active()->orderBy('name', 'asc')->get(['id', 'name'])
+        );
+        $categories = Cache::remember('receivings.filter.categories', now()->addMinutes(5), fn () =>
+            MedicineCategory::active()->orderBy('name', 'asc')->get(['id', 'name', 'code', 'description'])
+        );
 
         return view('receivings.index', compact('receivings', 'suppliers', 'categories'));
     }

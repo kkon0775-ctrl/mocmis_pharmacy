@@ -15,11 +15,19 @@ use App\Models\StockReceivingItem;
 use App\Models\StockTransfer;
 use App\Models\Supplier;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
     public function index()
+    {
+        $data = Cache::remember('dashboard.payload', now()->addSeconds(30), fn () => $this->buildDashboardPayload());
+
+        return view('dashboard', $data);
+    }
+
+    private function buildDashboardPayload(): array
     {
         $today = Carbon::today();
 
@@ -189,7 +197,7 @@ class DashboardController extends Controller
             ])
             ->values();
 
-        return view('dashboard', compact(
+        return compact(
             'totalMedicines',
             'totalCategories',
             'totalStockQuantity',
@@ -215,6 +223,6 @@ class DashboardController extends Controller
             'receivingChartData',
             'issuingChartData',
             'categoriesStock'
-        ));
+        );
     }
 }

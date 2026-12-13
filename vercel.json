@@ -45,7 +45,8 @@
         "APP_ROUTES_CACHE": "/tmp/routes.php",
         "APP_SERVICES_CACHE": "/tmp/services.php",
         "VIEW_COMPILED_PATH": "/tmp/storage/framework/views",
-        "CACHE_STORE": "array",
+        "CACHE_STORE": "file",
+        "CACHE_PATH": "/tmp/laravel-cache",
         "SESSION_DRIVER": "cookie",
         "LOG_CHANNEL": "stderr"
     }
