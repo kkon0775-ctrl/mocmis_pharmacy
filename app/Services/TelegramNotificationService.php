@@ -746,7 +746,8 @@ class TelegramNotificationService
             $relatedTransactionType,
             $relatedTransactionId,
             $idempotencyKey,
-            $expiryInterval
+            $expiryInterval,
+            $message
         );
 
         if ($claim['state'] === 'sent') {
@@ -798,6 +799,44 @@ class TelegramNotificationService
         return $sent;
     }
 
+    /**
+     * Resend alerts that failed earlier, using the stored message text.
+     *
+     * @return array{attempted: int, sent: int, failed: int}
+     */
+    public function retryFailedAlerts(int $limit = 20, int $maxAttempts = 3, int $days = 7): array
+    {
+        $rows = TelegramNotificationLog::query()
+            ->where('status', 'failed')
+            ->whereNotNull('message')
+            ->where('attempt_count', '<', max(1, $maxAttempts))
+            ->where('updated_at', '>=', now()->subDays(max(1, $days)))
+            ->orderBy('id')
+            ->limit(max(1, $limit))
+            ->get();
+
+        $result = ['attempted' => 0, 'sent' => 0, 'failed' => 0];
+
+        foreach ($rows as $row) {
+            $result['attempted']++;
+
+            $sent = $this->sendOnce(
+                (string) $row->notification_type,
+                (string) $row->message,
+                $row->medicine_id !== null ? (int) $row->medicine_id : null,
+                $row->batch_id !== null ? (int) $row->batch_id : null,
+                $row->related_transaction_type !== null ? (string) $row->related_transaction_type : null,
+                $row->related_transaction_id !== null ? (int) $row->related_transaction_id : null,
+                (string) $row->idempotency_key,
+                $row->expiry_interval !== null ? (int) $row->expiry_interval : null
+            );
+
+            $sent ? $result['sent']++ : $result['failed']++;
+        }
+
+        return $result;
+    }
+
     private function claimNotification(
         string $notificationType,
         ?int $medicineId,
@@ -805,7 +844,8 @@ class TelegramNotificationService
         ?string $relatedTransactionType,
         ?int $relatedTransactionId,
         string $idempotencyKey,
-        ?int $expiryInterval
+        ?int $expiryInterval,
+        string $message
     ): array {
         return DB::transaction(function () use (
             $notificationType,
@@ -814,7 +854,8 @@ class TelegramNotificationService
             $relatedTransactionType,
             $relatedTransactionId,
             $idempotencyKey,
-            $expiryInterval
+            $expiryInterval,
+            $message
         ): array {
             $now = now();
             DB::table('telegram_notification_logs')->insertOrIgnore([
@@ -825,6 +866,7 @@ class TelegramNotificationService
                 'related_transaction_id' => $relatedTransactionId,
                 'expiry_interval' => $expiryInterval,
                 'idempotency_key' => $idempotencyKey,
+                'message' => $message,
                 'status' => 'pending',
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -851,6 +893,7 @@ class TelegramNotificationService
             $claimToken = (string) Str::uuid();
             $log->forceFill([
                 'status' => 'sending',
+                'message' => $message,
                 'claim_token' => $claimToken,
                 'claimed_at' => $now,
                 'attempt_count' => ((int) $log->attempt_count) + 1,

@@ -17,6 +17,7 @@ class TelegramNotificationLog extends Model
         'related_transaction_id',
         'expiry_interval',
         'idempotency_key',
+        'message',
         'status',
         'claim_token',
         'claimed_at',
