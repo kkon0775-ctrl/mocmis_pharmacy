@@ -36,7 +36,8 @@ class StockReceivingController extends Controller
                 'receiver:id,name',
                 'verifier:id,name',
                 'items:id,stock_receiving_id,medicine_id,batch_number,expiration_date,quantity',
-                'items.medicine:id,name,disease_indication',
+                'items.medicine:id,name,category_id',
+                'items.medicine.category:id,code,name',
             ]);
 
         if ($request->filled('search')) {
