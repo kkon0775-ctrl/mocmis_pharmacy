@@ -84,9 +84,14 @@ This adds `telegram_notification_logs` for idempotency and delivery history.
 php artisan pharmacy:check-expiry
 php artisan pharmacy:monthly-report
 php artisan pharmacy:yearly-report
+php artisan telegram:test-alert
+php artisan telegram:health
+php artisan telegram:retry-failed
 ```
 
 The expiry command checks exact 30-, 15-, 7-, 3-, and 1-day intervals plus already-expired batches. Report commands cover the previous completed month or year. Re-running them is safe because notification idempotency keys are stored in the database.
+
+`telegram:test-alert` sends one test message. `telegram:health` lists failed sends from the last 24 hours (`--hours=`) and sends one alert to the chat when it finds problems; it sends nothing when delivery is clean. `telegram:retry-failed` resends failed alerts with the stored message text, up to three attempts per alert (`--max-attempts=`, `--limit=`, `--days=`).
 
 ### Scheduling
 
