@@ -99,4 +99,31 @@ class StockReceiving extends Model
     {
         return self::generateNextDocumentNumber('receiving_number', 'REC', $offset);
     }
+
+    public function canBeEditedBy(?User $user): bool
+    {
+        if (! $user || ! $user->hasPermission('stock.receive')) {
+            return false;
+        }
+
+        if ($this->status === 'cancelled') {
+            return false;
+        }
+
+        return $user->isAdmin() || $this->verification_status === 'pending';
+    }
+
+    public function canBeDeletedBy(?User $user): bool
+    {
+        if (! $user || ! $user->hasPermission('stock.receive')) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return in_array($this->verification_status, ['pending', 'rejected'], true)
+            && $this->status !== 'cancelled';
+    }
 }

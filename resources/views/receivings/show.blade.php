@@ -12,17 +12,18 @@
             </div>
 
             <div class="flex items-center gap-2">
-                 @if($receiving->verification_status === 'pending' && $receiving->status !== 'cancelled' && auth()->user()?->hasPermission('stock.receive'))
+                 @if($receiving->canBeEditedBy(auth()->user()))
                  <a href="{{ route('receivings.edit', $receiving) }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95">
                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                      <span>កែប្រែ</span>
                  </a>
                  @endif
-                 @if(in_array($receiving->verification_status, ['pending', 'rejected'], true) && $receiving->status !== 'cancelled' && auth()->user()?->hasPermission('stock.receive'))
+                 @if($receiving->canBeDeletedBy(auth()->user()))
                  <form action="{{ route('receivings.destroy', $receiving) }}" method="POST" class="inline" onsubmit="return confirm('តើអ្នកប្រាកដថាចង់លុបប័ណ្ណនេះមែនទេ?');">
                      @csrf
                      @method('DELETE')
-                     <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95">
+                     <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer">
+                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                          <span>លុបប័ណ្ណ</span>
                      </button>
                  </form>

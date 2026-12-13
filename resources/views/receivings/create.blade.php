@@ -200,7 +200,9 @@
                                                 type="date"
                                                 :name="'items[' + index + '][exp_date]'"
                                                 x-model="item.exp_date"
+                                                @if(!isset($receiving) || $receiving->verification_status !== 'verified')
                                                 min="{{ date('Y-m-d', strtotime('+1 day')) }}"
+                                                @endif
                                                 required
                                                 class="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                                             >
@@ -374,6 +376,36 @@
             $categoryMedicinesMap[$cat->id] = $cat->medicines->pluck('id')->map(fn ($id) => (string) $id)->values()->toArray();
             $categoryDiseasesMap[$cat->id] = $diseaseMapByCode[$cat->code] ?? ($cat->description ? [$cat->description] : []);
         }
+        $initialItems = old('items');
+        if ($initialItems === null) {
+            if (isset($receiving)) {
+                if ($receiving->items->isNotEmpty()) {
+                    $initialItems = $receiving->items->map(fn ($item) => [
+                        'medicine_id' => (string) $item->medicine_id,
+                        'batch_number' => $item->batch_number,
+                        'exp_date' => $item->expiration_date?->format('Y-m-d') ?? '',
+                        'quantity' => (int) $item->quantity,
+                        'unit_price' => (float) $item->unit_price,
+                    ])->values()->all();
+                } else {
+                    $initialItems = collect($receiving->pending_items ?? [])->map(fn ($item) => [
+                        'medicine_id' => (string) ($item['medicine_id'] ?? ''),
+                        'batch_number' => $item['batch_number'] ?? '',
+                        'exp_date' => $item['exp_date'] ?? '',
+                        'quantity' => (int) ($item['quantity'] ?? 1),
+                        'unit_price' => (float) ($item['unit_price'] ?? 0),
+                    ])->values()->all();
+                }
+            } else {
+                $initialItems = [[
+                    'medicine_id' => '',
+                    'batch_number' => '',
+                    'exp_date' => '',
+                    'quantity' => 10,
+                    'unit_price' => 1.00,
+                ]];
+            }
+        }
     @endphp
 
     <script>
@@ -388,15 +420,7 @@
                 selectedCategoryId: '',
                 invoiceNumber: @json(old('invoice_bill_number', $receiving->invoice_bill_number ?? '')),
                 notes: @json(old('notes', $receiving->notes ?? '')),
-                items: @json(old('items', isset($receiving) ? collect($receiving->pending_items ?? [])->map(fn ($item) => [
-                    'medicine_id' => (string) ($item['medicine_id'] ?? ''),
-                    'batch_number' => $item['batch_number'] ?? '',
-                    'exp_date' => $item['exp_date'] ?? '',
-                    'quantity' => (int) ($item['quantity'] ?? 1),
-                    'unit_price' => (float) ($item['unit_price'] ?? 0),
-                ])->values()->all() : [[
-                    'medicine_id' => '', 'batch_number' => '', 'exp_date' => '', 'quantity' => 10, 'unit_price' => 1.00
-                ]])),
+                items: @json($initialItems),
                 addByCategory() {
                     if (!this.selectedCategoryId) return;
                     const medIds = categoryMedicinesMap[this.selectedCategoryId] || [];

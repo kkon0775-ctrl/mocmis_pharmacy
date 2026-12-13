@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\StockReceiving;
 use App\Models\StockReceivingItem;
+use App\Models\StockTransferItem;
 use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Services\TelegramNotificationService;
@@ -91,7 +92,13 @@ class StockReceivingController extends Controller
 
     public function edit(StockReceiving $receiving)
     {
-        abort_unless($receiving->verification_status === 'pending' && $receiving->status !== 'cancelled', 403, 'ប័ណ្ណដែលបានផ្ទៀងផ្ទាត់ ឬបោះបង់រួច មិនអាចកែបានទេ។');
+        abort_unless(
+            $receiving->canBeEditedBy(Auth::user()),
+            403,
+            'ប័ណ្ណដែលបានផ្ទៀងផ្ទាត់ ឬបោះបង់រួច មិនអាចកែបានទេ។'
+        );
+
+        $receiving->loadMissing('items');
 
         $suppliers = Supplier::active()->with(['batches' => fn($q) => $q->with('medicine')->latest('id')])->orderBy('name', 'asc')->get();
         $categories = MedicineCategory::active()->with(['medicines' => fn($q) => $q->active()->orderBy('name', 'asc')])->orderBy('name', 'asc')->get();
@@ -103,7 +110,15 @@ class StockReceivingController extends Controller
 
     public function update(Request $request, StockReceiving $receiving)
     {
-        abort_unless($receiving->verification_status === 'pending' && $receiving->status !== 'cancelled', 403, 'ប័ណ្ណដែលបានផ្ទៀងផ្ទាត់ ឬបោះបង់រួច មិនអាចកែបានទេ។');
+        abort_unless(
+            $receiving->canBeEditedBy(Auth::user()),
+            403,
+            'ប័ណ្ណដែលបានផ្ទៀងផ្ទាត់ ឬបោះបង់រួច មិនអាចកែបានទេ។'
+        );
+
+        $expDateRules = $receiving->verification_status === 'verified'
+            ? ['required', 'date']
+            : ['required', 'date', 'after:today'];
 
         $validated = $request->validate([
             'supplier_id' => ['required', 'exists:suppliers,id'],
@@ -115,36 +130,156 @@ class StockReceivingController extends Controller
             'items.*.medicine_id' => ['required', 'exists:medicines,id'],
             'items.*.batch_number' => ['required', 'string', 'max:100'],
             'items.*.mfg_date' => ['nullable', 'date'],
-            'items.*.exp_date' => ['required', 'date', 'after:today'],
+            'items.*.exp_date' => $expDateRules,
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+        ], [
+            'supplier_id.required'         => 'សូមជ្រើសរើសអ្នកផ្គត់ផ្គង់',
+            'receiving_date.required'      => 'សូមបញ្ជាក់កាលបរិច្ឆេទទទួលចូល',
+            'items.required'               => 'សូមបញ្ចូលថ្នាំយ៉ាងហោចណាស់មួយមុខ',
+            'items.*.batch_number.required' => 'សូមបញ្ជាក់លេខ Batch សម្រាប់ថ្នាំនីមួយៗ',
+            'items.*.exp_date.required'    => 'សូមបញ្ជាក់កាលបរិច្ឆេទផុតកំណត់',
+            'items.*.exp_date.after'       => 'កាលបរិច្ឆេទផុតកំណត់ត្រូវតែនៅថ្ងៃអនាគត (មិនទាន់ផុតកំណត់)',
+            'items.*.quantity.min'         => 'ចំនួនទទួលត្រូវតែចាប់ពី ១ ឡើងទៅ',
         ]);
 
         $warehouseId = $validated['warehouse_id'] ? (int) $validated['warehouse_id'] : Warehouse::defaultMainId();
-        $this->validateBatchCompatibility($validated['items'], $warehouseId);
         $totalAmount = collect($validated['items'])->sum(fn ($item) => $item['quantity'] * $item['unit_price']);
 
-        DB::transaction(function () use ($receiving, $validated, $warehouseId, $totalAmount) {
-            $locked = StockReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
-            if ($locked->verification_status !== 'pending' || $locked->status === 'cancelled') {
-                throw new \Exception('ប័ណ្ណនេះមិនអាចកែបានទៀតទេ។');
-            }
+        try {
+            DB::transaction(function () use ($receiving, $validated, $warehouseId, $totalAmount) {
+                $locked = StockReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
 
-            $locked->update([
-                'supplier_id' => $validated['supplier_id'],
-                'warehouse_id' => $warehouseId,
-                'receiving_date' => $validated['receiving_date'],
-                'invoice_bill_number' => $validated['invoice_bill_number'] ?? null,
-                'total_amount' => $totalAmount,
-                'notes' => $validated['notes'] ?? null,
-                'pending_items' => array_values($validated['items']),
-            ]);
+                if (! $locked->canBeEditedBy(Auth::user())) {
+                    throw new \Exception('ប័ណ្ណនេះមិនអាចកែបានទៀតទេ។');
+                }
 
-            AuditLog::log('UPDATE_PENDING_RECEIVE', 'StockReceiving', $locked->id, null, [
-                'receiving_number' => $locked->receiving_number,
-                'items_count' => count($validated['items']),
-            ]);
-        });
+                $oldValues = [
+                    'supplier_id' => $locked->supplier_id,
+                    'warehouse_id' => $locked->warehouse_id,
+                    'receiving_date' => $locked->receiving_date?->toDateString(),
+                    'invoice_bill_number' => $locked->invoice_bill_number,
+                    'total_amount' => (float) $locked->total_amount,
+                    'notes' => $locked->notes,
+                ];
+
+                if ($locked->verification_status !== 'verified') {
+                    $this->validateBatchCompatibility($validated['items'], $warehouseId);
+
+                    $locked->update([
+                        'supplier_id' => $validated['supplier_id'],
+                        'warehouse_id' => $warehouseId,
+                        'receiving_date' => $validated['receiving_date'],
+                        'invoice_bill_number' => $validated['invoice_bill_number'] ?? null,
+                        'total_amount' => $totalAmount,
+                        'notes' => $validated['notes'] ?? null,
+                        'pending_items' => array_values($validated['items']),
+                    ]);
+
+                    AuditLog::log('UPDATE_PENDING_RECEIVE', 'StockReceiving', $locked->id, $oldValues, [
+                        'receiving_number' => $locked->receiving_number,
+                        'items_count' => count($validated['items']),
+                        'total_amount' => $totalAmount,
+                    ]);
+
+                    return;
+                }
+
+                $oldItems = $locked->items()->get();
+                $batchIds = $oldItems->pluck('batch_id')->filter()->unique()->values();
+                $batchesById = $batchIds->isNotEmpty()
+                    ? MedicineBatch::whereIn('id', $batchIds)->lockForUpdate()->get()->keyBy('id')
+                    : collect();
+
+                // Verify that reducing or removing old items will not push any batch below already-issued stock
+                $newQtyByKey = [];
+                foreach ($validated['items'] as $itemData) {
+                    $key = ((int) $itemData['medicine_id']) . '|' . trim($itemData['batch_number']);
+                    $newQtyByKey[$key] = ($newQtyByKey[$key] ?? 0) + (int) $itemData['quantity'];
+                }
+
+                foreach ($oldItems->groupBy('batch_id') as $batchId => $groupedOldItems) {
+                    if (! $batchId) {
+                        continue;
+                    }
+                    $batch = $batchesById->get($batchId);
+                    if (! $batch) {
+                        continue;
+                    }
+
+                    $oldTotalForBatch = (int) $groupedOldItems->sum('quantity');
+                    $newTotalForBatch = ((int) $batch->warehouse_id === (int) $warehouseId)
+                        ? ($newQtyByKey[$batch->medicine_id . '|' . $batch->batch_number] ?? 0)
+                        : 0;
+
+                    if (($batch->remaining_quantity - $oldTotalForBatch + $newTotalForBatch) < 0) {
+                        $medName = Medicine::find($batch->medicine_id)?->name ?? 'N/A';
+                        throw new \Exception("មិនអាចកែប្រែប័ណ្ណទទួលបានទេ ពីព្រោះថ្នាំ «{$medName}» Batch [{$batch->batch_number}] ត្រូវបានបញ្ចេញ ឬកែតម្រូវប្រើប្រាស់ខ្លះរួចហើយ!");
+                    }
+                }
+
+                // Reverse old items from batches before re-committing the edited items
+                foreach ($oldItems as $oldItem) {
+                    $batch = $oldItem->batch_id ? $batchesById->get($oldItem->batch_id) : null;
+                    if (! $batch) {
+                        continue;
+                    }
+
+                    $medicine = Medicine::findOrFail($oldItem->medicine_id);
+                    $prevStock = $medicine->total_stock;
+
+                    $batch->received_quantity = max(0, $batch->received_quantity - $oldItem->quantity);
+                    $batch->remaining_quantity -= $oldItem->quantity;
+                    if ($batch->remaining_quantity <= 0) {
+                        $batch->status = 'depleted';
+                    }
+                    $batch->save();
+
+                    StockMovement::create([
+                        'medicine_id'      => $medicine->id,
+                        'batch_id'         => $batch->id,
+                        'warehouse_id'     => $batch->warehouse_id,
+                        'type'             => 'ADJUSTMENT_OUT',
+                        'reference_type'   => 'StockReceivingUpdate',
+                        'reference_id'     => $locked->id,
+                        'reference_number' => $locked->receiving_number,
+                        'quantity'         => -$oldItem->quantity,
+                        'previous_stock'   => $prevStock,
+                        'current_stock'    => $medicine->fresh()->total_stock,
+                        'user_id'          => Auth::id(),
+                        'movement_date'    => Carbon::today()->toDateString(),
+                        'notes'            => "កែប្រែប័ណ្ណទទួលថ្នាំ [{$locked->receiving_number}] (ដកទិន្នន័យចាស់)",
+                    ]);
+                }
+
+                $locked->items()->delete();
+
+                foreach ($batchesById as $batch) {
+                    $this->deleteBatchIfUnusedAndEmpty($batch, $locked->id);
+                }
+
+                $this->validateBatchCompatibility($validated['items'], $warehouseId);
+
+                $locked->update([
+                    'supplier_id' => $validated['supplier_id'],
+                    'warehouse_id' => $warehouseId,
+                    'receiving_date' => $validated['receiving_date'],
+                    'invoice_bill_number' => $validated['invoice_bill_number'] ?? null,
+                    'total_amount' => $totalAmount,
+                    'notes' => $validated['notes'] ?? null,
+                ]);
+
+                $this->commitItemsIntoStock($locked, $validated['items'], Auth::id());
+
+                AuditLog::log('UPDATE_VERIFIED_RECEIVE', 'StockReceiving', $locked->id, $oldValues, [
+                    'receiving_number' => $locked->receiving_number,
+                    'items_count' => count($validated['items']),
+                    'total_amount' => $totalAmount,
+                ]);
+            });
+        } catch (\Exception $e) {
+            return back()->withInput()->withErrors(['receiving_error' => $e->getMessage()]);
+        }
 
         return redirect()->route('receivings.show', $receiving)->with('success', "ប័ណ្ណទទួលថ្នាំ «{$receiving->receiving_number}» ត្រូវបានកែប្រែរួចរាល់!");
     }
@@ -152,28 +287,47 @@ class StockReceivingController extends Controller
     public function destroy(StockReceiving $receiving)
     {
         abort_unless(
-            in_array($receiving->verification_status, ['pending', 'rejected'], true)
-                && $receiving->status !== 'cancelled',
+            $receiving->canBeDeletedBy(Auth::user()),
             403,
             'អាចលុបបានតែប័ណ្ណដែលកំពុងរង់ចាំ ឬត្រូវបានបដិសេធប៉ុណ្ណោះ។'
         );
 
         $receivingNumber = $receiving->receiving_number;
 
-        DB::transaction(function () use ($receiving) {
-            $locked = StockReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
+        try {
+            DB::transaction(function () use ($receiving) {
+                $locked = StockReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
 
-            if (! in_array($locked->verification_status, ['pending', 'rejected'], true) || $locked->status === 'cancelled') {
-                throw new \Exception('ប័ណ្ណនេះមិនអាចលុបបានទៀតទេ។');
-            }
+                if (! $locked->canBeDeletedBy(Auth::user())) {
+                    throw new \Exception('ប័ណ្ណនេះមិនអាចលុបបានទៀតទេ។');
+                }
 
-            AuditLog::log('DELETE_RECEIVE', 'StockReceiving', $locked->id, [
-                'receiving_number' => $locked->receiving_number,
-                'verification_status' => $locked->verification_status,
-            ], null);
+                $touchedBatches = collect();
+                if ($locked->verification_status === 'verified' && $locked->status !== 'cancelled') {
+                    $touchedBatches = $this->reverseVerifiedItems(
+                        $locked,
+                        'StockReceivingDelete',
+                        "លុបប័ណ្ណទទួលថ្នាំ [{$locked->receiving_number}]"
+                    );
+                }
 
-            $locked->delete();
-        });
+                AuditLog::log('DELETE_RECEIVE', 'StockReceiving', $locked->id, [
+                    'receiving_number' => $locked->receiving_number,
+                    'verification_status' => $locked->verification_status,
+                    'status' => $locked->status,
+                    'total_amount' => (float) $locked->total_amount,
+                ], null);
+
+                $lockedId = $locked->id;
+                $locked->delete();
+
+                foreach ($touchedBatches as $batch) {
+                    $this->deleteBatchIfUnusedAndEmpty($batch, $lockedId);
+                }
+            });
+        } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('receivings.index')->with('success', "ប័ណ្ណទទួល «{$receivingNumber}» ត្រូវបានលុបរួចរាល់!");
     }
@@ -372,39 +526,11 @@ class StockReceivingController extends Controller
                 }
 
                 if ($locked->verification_status === 'verified') {
-                    foreach ($locked->items()->get() as $item) {
-                        $medicine = Medicine::findOrFail($item->medicine_id);
-                        $prevStock = $medicine->total_stock;
-
-                        $batch = MedicineBatch::where('id', $item->batch_id)->lockForUpdate()->firstOrFail();
-                        if ($batch->remaining_quantity < $item->quantity) {
-                            throw new \Exception("មិនអាចបោះបង់ប័ណ្ណទទួលបានទេ ពីព្រោះថ្នាំ «{$medicine->name}» Batch [{$batch->batch_number}] ត្រូវបានបញ្ចេញប្រើប្រាស់ខ្លះរួចហើយ!");
-                        }
-
-                        $batch->received_quantity = max(0, $batch->received_quantity - $item->quantity);
-                        $batch->remaining_quantity -= $item->quantity;
-                        if ($batch->remaining_quantity <= 0) {
-                            $batch->remaining_quantity = 0;
-                            $batch->status = 'depleted';
-                        }
-                        $batch->save();
-
-                        StockMovement::create([
-                            'medicine_id'      => $medicine->id,
-                            'batch_id'         => $batch->id,
-                            'warehouse_id'     => $batch->warehouse_id,
-                            'type'             => 'ADJUSTMENT_OUT',
-                            'reference_type'   => 'StockReceivingCancel',
-                            'reference_id'     => $locked->id,
-                            'reference_number' => $locked->receiving_number,
-                            'quantity'         => -$item->quantity,
-                            'previous_stock'   => $prevStock,
-                            'current_stock'    => $medicine->fresh()->total_stock,
-                            'user_id'          => Auth::id(),
-                            'movement_date'    => Carbon::today()->toDateString(),
-                            'notes'            => "បោះបង់ប័ណ្ណទទួលថ្នាំ [{$locked->receiving_number}]",
-                        ]);
-                    }
+                    $this->reverseVerifiedItems(
+                        $locked,
+                        'StockReceivingCancel',
+                        "បោះបង់ប័ណ្ណទទួលថ្នាំ [{$locked->receiving_number}]"
+                    );
                 }
 
                 $locked->update([
@@ -525,6 +651,77 @@ class StockReceivingController extends Controller
                 'movement_date'    => $stockReceiving->receiving_date,
                 'notes'            => "ទទួលចូលពីអ្នកផ្គត់ផ្គង់ [ប័ណ្ណលេខ៖ {$stockReceiving->receiving_number}]",
             ]);
+        }
+    }
+
+    private function reverseVerifiedItems(StockReceiving $locked, string $referenceType, string $note)
+    {
+        $touchedBatches = collect();
+
+        foreach ($locked->items()->get() as $item) {
+            $medicine = Medicine::findOrFail($item->medicine_id);
+            $prevStock = $medicine->total_stock;
+
+            $batch = $item->batch_id
+                ? MedicineBatch::where('id', $item->batch_id)->lockForUpdate()->first()
+                : null;
+
+            if (! $batch) {
+                continue;
+            }
+
+            if ($batch->remaining_quantity < $item->quantity) {
+                throw new \Exception("មិនអាចកែប្រែ ឬលុបប័ណ្ណទទួលបានទេ ពីព្រោះថ្នាំ «{$medicine->name}» Batch [{$batch->batch_number}] ត្រូវបានបញ្ចេញប្រើប្រាស់ខ្លះរួចហើយ!");
+            }
+
+            $batch->received_quantity = max(0, $batch->received_quantity - $item->quantity);
+            $batch->remaining_quantity -= $item->quantity;
+            if ($batch->remaining_quantity <= 0) {
+                $batch->remaining_quantity = 0;
+                $batch->status = 'depleted';
+            }
+            $batch->save();
+
+            StockMovement::create([
+                'medicine_id'      => $medicine->id,
+                'batch_id'         => $batch->id,
+                'warehouse_id'     => $batch->warehouse_id,
+                'type'             => 'ADJUSTMENT_OUT',
+                'reference_type'   => $referenceType,
+                'reference_id'     => $locked->id,
+                'reference_number' => $locked->receiving_number,
+                'quantity'         => -$item->quantity,
+                'previous_stock'   => $prevStock,
+                'current_stock'    => $medicine->fresh()->total_stock,
+                'user_id'          => Auth::id(),
+                'movement_date'    => Carbon::today()->toDateString(),
+                'notes'            => $note,
+            ]);
+
+            $touchedBatches->push($batch);
+        }
+
+        return $touchedBatches;
+    }
+
+    private function deleteBatchIfUnusedAndEmpty(MedicineBatch $batch, int $excludedReceivingId): void
+    {
+        $freshBatch = MedicineBatch::whereKey($batch->id)->first();
+        if (! $freshBatch || $freshBatch->received_quantity > 0 || $freshBatch->remaining_quantity !== 0) {
+            return;
+        }
+
+        $hasOtherReferences = StockReceivingItem::where('batch_id', $freshBatch->id)
+            ->where('stock_receiving_id', '!=', $excludedReceivingId)
+            ->exists()
+            || $freshBatch->issuingItems()->exists()
+            || $freshBatch->adjustmentItems()->exists()
+            || StockTransferItem::where('source_batch_id', $freshBatch->id)
+                ->orWhere('destination_batch_id', $freshBatch->id)
+                ->exists();
+
+        if (! $hasOtherReferences) {
+            $freshBatch->delete();
         }
     }
 }
