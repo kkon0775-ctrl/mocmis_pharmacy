@@ -73,17 +73,26 @@ class User extends Authenticatable
             return true;
         }
 
-        $roles = (array) $roles;
-        return $this->roles->pluck('name')->intersect($roles)->isNotEmpty();
+        $requestedRoles = collect((array) $roles)
+            ->map(fn ($role) => mb_strtolower(trim((string) $role)))
+            ->filter();
+
+        return $this->roles->contains(function (Role $role) use ($requestedRoles): bool {
+            return $requestedRoles->contains(
+                mb_strtolower(trim((string) $role->name))
+            );
+        });
     }
 
     public function hasPermission(string $permission): bool
     {
-        $this->loadMissing('roles.permissions');
+        $this->loadMissing('roles');
 
         if ($this->isAdmin()) {
             return true;
         }
+
+        $this->loadMissing('roles.permissions');
 
         foreach ($this->roles as $role) {
             if ($role->permissions->contains('name', $permission)) {
@@ -97,7 +106,10 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         $this->loadMissing('roles');
-        return $this->roles->contains('name', 'admin');
+
+        return $this->roles->contains(function (Role $role): bool {
+            return mb_strtolower(trim((string) $role->name)) === 'admin';
+        });
     }
 
     public function isManager(): bool
