@@ -158,30 +158,35 @@
                     <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
                         {{ __('សូមជ្រើសរើសផ្នែកតែមួយប៉ុណ្ណោះ') }}
                     </p>
-                    <div class="space-y-2">
-                        @forelse (($departments ?? []) as $department)
-                            <label
-                                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border-2 cursor-pointer text-xs font-semibold transition-colors"
-                                :class="dept == '{{ $department->id }}'
-                                    ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-300 font-bold'
-                                    : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:border-blue-500/60'"
-                            >
-                                <input
-                                    type="checkbox"
-                                    name="department_id"
-                                    value="{{ $department->id }}"
-                                    class="sr-only"
-                                    :checked="dept == '{{ $department->id }}'"
-                                    @change="dept = $event.target.checked ? '{{ $department->id }}' : ''"
-                                >
-                                <x-icon name="building" class="w-5 h-5 shrink-0" />
-                                <span class="truncate">{{ $department->name }}</span>
-                            </label>
-                        @empty
-                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <x-icon name="building" class="w-5 h-5" />
+                        </div>
+                        <select
+                            id="department_id"
+                            name="department_id"
+                            x-model="dept"
+                            required
+                            class="w-full appearance-none pl-11 pr-10 py-3 text-sm font-semibold bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                            @if (($departments ?? collect())->isEmpty()) disabled @endif
+                        >
+                            <option value="" disabled {{ old('department_id') ? '' : 'selected' }}>
+                                {{ __('សូមជ្រើសរើសផ្នែក') }}
+                            </option>
+                            @foreach (($departments ?? []) as $department)
+                                <option value="{{ $department->id }}" {{ (string) old('department_id') === (string) $department->id ? 'selected' : '' }}>
+                                    {{ $department->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                        @if (($departments ?? collect())->isEmpty())
+                            <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
                                 {{ __('មិនទាន់មានផ្នែកក្នុងប្រព័ន្ធទេ សូមទាក់ទងអ្នកគ្រប់គ្រង') }}
                             </p>
-                        @endforelse
+                        @endif
                     </div>
                     @error('department_id')
                         <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
