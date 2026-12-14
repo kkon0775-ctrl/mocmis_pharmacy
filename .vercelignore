@@ -1,7 +1,13 @@
 .env
+.env.*
 .git
 .github
+.vercel
+node_modules
+vendor
 tests
 .phpunit.cache
 phpunit.xml
 .editorconfig
+.agents
+storage/backups

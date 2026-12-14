@@ -2,7 +2,7 @@
     "version": 2,
     "crons": [
         {
-            "path": "/api/cron/pharmacy-alerts",
+            "path": "/cron/pharmacy-alerts",
             "schedule": "0 1 * * *"
         }
     ],

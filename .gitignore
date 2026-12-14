@@ -30,3 +30,7 @@ database/backups/
 *.sql.zst
 *.dump
 *.bak
+
+
+.vercel
+.env*

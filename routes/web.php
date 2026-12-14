@@ -35,6 +35,9 @@ use Illuminate\Support\Facades\Route;
 // Language Switcher Route
 Route::get('/lang/{locale}', [LanguageController::class, 'switch'])->name('lang.switch');
 Route::get('/api/cron/pharmacy-alerts', PharmacyCronController::class)->name('cron.pharmacy-alerts');
+// Vercel treats /api/* as function paths and removes the leading "/api" from the
+// request, so the scheduled job arrives here as /cron/pharmacy-alerts.
+Route::get('/cron/pharmacy-alerts', PharmacyCronController::class)->name('cron.pharmacy-alerts.vercel');
 
 // Landing Page
 Route::get('/', function () {

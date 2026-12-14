@@ -1156,13 +1156,15 @@ class TelegramNotificationTest extends TestCase
 
         $this->assertSame([
             [
-                'path' => '/api/cron/pharmacy-alerts',
+                // Vercel removes the leading "/api" from /api/* requests.
+                'path' => '/cron/pharmacy-alerts',
                 'schedule' => '0 1 * * *',
             ],
         ], $configuration['crons']);
         $this->assertSame(300, $configuration['functions']['api/index.php']['maxDuration']);
 
         $webRoutes = file_get_contents(base_path('routes/web.php'));
+        $this->assertStringContainsString("Route::get('/cron/pharmacy-alerts'", $webRoutes);
         $this->assertStringNotContainsString('/api/cron/pharmacy-monthly-report', $webRoutes);
         $this->assertStringNotContainsString('/api/cron/pharmacy-yearly-report', $webRoutes);
 
