@@ -31,12 +31,17 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.sidebar', function ($view): void {
             $user = Auth::user();
 
+            $empty = [
+                'sidebarDepartments' => collect(),
+                'sidebarDepartmentId' => null,
+                'sidebarAllDepartments' => false,
+                'sidebarModuleDepartmentId' => null,
+                'sidebarReportDepartment' => null,
+                'sidebarModules' => [],
+            ];
+
             if (!$user) {
-                $view->with([
-                    'sidebarDepartments' => collect(),
-                    'sidebarDepartmentId' => null,
-                    'sidebarAllDepartments' => false,
-                ]);
+                $view->with($empty);
 
                 return;
             }
@@ -44,19 +49,36 @@ class AppServiceProvider extends ServiceProvider
             Department::ensureReady();
 
             if (!Schema::hasTable('departments')) {
-                $view->with([
-                    'sidebarDepartments' => collect(),
-                    'sidebarDepartmentId' => null,
-                    'sidebarAllDepartments' => false,
-                ]);
+                $view->with($empty);
 
                 return;
             }
 
+            $departments = Department::active()->orderBy('id')->get();
+
+            // A department whose name is the same as a module label is the same
+            // menu entry. Drop that duplicate row and keep the module only.
+            $sidebarDepartments = $departments
+                ->reject(fn (Department $department): bool => Department::duplicatesModuleName($department->name))
+                ->values();
+
+            $allDepartments = $user->hasFullDepartmentAccess();
+            $assignedId = $user->hasApprovedDepartment() ? (int) $user->department_id : null;
+
+            // Child modules belong to one department only: the approved one, or the
+            // first department for an admin with full access. This keeps one menu
+            // group and never renders a second global module list.
+            $moduleDepartment = $assignedId
+                ? $departments->firstWhere('id', $assignedId)
+                : ($allDepartments ? $departments->first() : null);
+
             $view->with([
-                'sidebarDepartments' => Department::active()->orderBy('id')->get(),
-                'sidebarDepartmentId' => $user->hasApprovedDepartment() ? (int) $user->department_id : null,
-                'sidebarAllDepartments' => $user->hasFullDepartmentAccess(),
+                'sidebarDepartments' => $sidebarDepartments,
+                'sidebarDepartmentId' => $assignedId,
+                'sidebarAllDepartments' => $allDepartments,
+                'sidebarModuleDepartmentId' => $moduleDepartment?->id,
+                'sidebarReportDepartment' => $moduleDepartment,
+                'sidebarModules' => Department::modulesFor($user, $moduleDepartment),
             ]);
         });
 

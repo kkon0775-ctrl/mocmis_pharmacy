@@ -12,6 +12,13 @@
                     <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                         ប្រព័ន្ធគ្រប់គ្រងឃ្លាំងឱសថស្ថាន មន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ
                     </h1>
+                    @if(!empty($dashboardDepartment))
+                    <div data-dashboard-department="{{ $dashboardDepartment->id }}"
+                         class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 text-[11px] font-bold border border-cyan-200 dark:border-cyan-900">
+                        <x-icon name="building" class="w-3.5 h-3.5" />
+                        <span>{{ app()->getLocale() === 'en' ? 'Department' : 'ផ្នែក' }}: {{ $dashboardDepartment->name }}</span>
+                    </div>
+                    @endif
                 </div>
             </div>
 

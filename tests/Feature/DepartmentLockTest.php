@@ -114,6 +114,92 @@ class DepartmentLockTest extends TestCase
             ->assertDontSee('data-department-locked', false);
     }
 
+    public function test_unlocked_department_shows_its_modules_under_it_without_a_duplicate_group(): void
+    {
+        [$opd, $ipd] = $this->departments();
+        $user = $this->employeeWithDepartment($opd, ['reports.view', 'stock.receive', 'medicines.view']);
+
+        $html = $this->actingAs($user)->get(route('profile.show'))->assertOk()->getContent();
+
+        $departmentPosition = strpos($html, 'data-department-unlocked="' . $opd->id . '"');
+        $modulePosition = strpos($html, 'data-department-module="receivings"');
+
+        $this->assertNotFalse($modulePosition, 'The assigned department must show its child modules.');
+        $this->assertTrue($modulePosition > $departmentPosition, 'Child modules must render under the department link.');
+
+        // Each permitted module appears exactly once: no second global module group.
+        $this->assertSame(1, substr_count($html, 'href="' . route('receivings.index') . '"'));
+        // A module without permission is not rendered at all.
+        $this->assertSame(0, substr_count($html, 'href="' . route('issuings.index') . '"'));
+
+        // Locked departments have no module children of their own.
+        $this->assertSame(1, substr_count($html, 'data-department-module="receivings"'));
+        $this->assertStringNotContainsString('href="' . route('departments.show', $ipd) . '"', $html);
+    }
+
+    public function test_department_that_repeats_a_module_name_is_shown_once_as_the_module(): void
+    {
+        $duplicate = Department::where('code', 'DEP-RECEIVE')->firstOrFail();
+        $user = $this->employeeWithDepartment($duplicate, ['reports.view', 'stock.receive']);
+
+        $html = $this->actingAs($user)->get(route('profile.show'))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('data-department-unlocked="' . $duplicate->id . '"', $html);
+        $this->assertStringNotContainsString('data-department-locked="' . $duplicate->id . '"', $html);
+        $this->assertSame(1, substr_count($html, 'href="' . route('receivings.index') . '"'));
+        $this->assertStringContainsString('data-department-module="receivings"', $html);
+    }
+
+    public function test_only_the_assigned_department_report_menu_is_shown(): void
+    {
+        [$opd, $ipd] = $this->departments();
+        $user = $this->employeeWithDepartment($opd, ['reports.view']);
+
+        $html = $this->actingAs($user)->get(route('profile.show'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('data-department-reports="' . $opd->id . '"', $html);
+        $this->assertStringNotContainsString(route('departments.reports', $ipd), $html);
+    }
+
+    public function test_employee_has_one_report_menu_and_the_global_report_page_is_admin_only(): void
+    {
+        [$opd] = $this->departments();
+        $user = $this->employeeWithDepartment($opd, ['reports.view']);
+
+        $employeeHtml = $this->actingAs($user)->get(route('profile.show'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('href="' . route('reports.index') . '"', $employeeHtml);
+
+        $adminHtml = $this->actingAs($this->adminUser())->get(route('profile.show'))->assertOk()->getContent();
+        $this->assertStringContainsString('href="' . route('reports.index') . '"', $adminHtml);
+    }
+
+    public function test_admin_sees_all_departments_unlocked_with_one_module_group(): void
+    {
+        [$opd] = $this->departments();
+        $admin = $this->adminUser();
+
+        $html = $this->actingAs($admin)->get(route('profile.show'))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('data-department-locked', $html);
+        $this->assertStringContainsString('data-department-unlocked="' . $opd->id . '"', $html);
+        $this->assertSame(1, substr_count($html, 'href="' . route('receivings.index') . '"'));
+    }
+
+    public function test_dashboard_is_scoped_to_the_employee_department(): void
+    {
+        [$opd, $ipd] = $this->departments();
+        $user = $this->employeeWithDepartment($opd, ['reports.view']);
+
+        $this->createIssuing($opd, $user, 'ISS-DASH-OWN');
+        $this->createIssuing($ipd, $user, 'ISS-DASH-OTHER');
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('ISS-DASH-OWN')
+            ->assertDontSee('ISS-DASH-OTHER')
+            ->assertSee('data-dashboard-department="' . $opd->id . '"', false);
+    }
+
     public function test_changing_department_updates_access_immediately(): void
     {
         [$opd, $ipd] = $this->departments();
@@ -145,8 +231,14 @@ class DepartmentLockTest extends TestCase
      */
     private function departments(): array
     {
-        $opd = Department::where('code', 'DEP-RECEIVE')->firstOrFail();
-        $ipd = Department::where('code', 'DEP-ISSUE')->firstOrFail();
+        $opd = Department::firstOrCreate(
+            ['code' => 'DEP-TEST-OPD'],
+            ['name' => 'ឱសថស្ថាន', 'name_km' => 'ឱសថស្ថាន', 'is_active' => true]
+        );
+        $ipd = Department::firstOrCreate(
+            ['code' => 'DEP-TEST-IPD'],
+            ['name' => 'ការិយាល័យអ្នកជំងឺ', 'name_km' => 'ការិយាល័យអ្នកជំងឺ', 'is_active' => true]
+        );
 
         return [$opd, $ipd];
     }

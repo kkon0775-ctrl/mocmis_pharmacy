@@ -46,6 +46,91 @@ class Department extends Model
     ];
 
     /**
+     * Child modules of a department. A module shows only when the user has one
+     * of its permissions. Route patterns mark the active menu item.
+     *
+     * @var array<int, array{slug: string, km: string, en: string, description: string, route: string, permissions: array<int, string>, patterns: array<int, string>, icon: string}>
+     */
+    public const MODULES = [
+        ['slug' => 'medicines', 'km' => 'គ្រប់គ្រងថ្នាំ', 'en' => 'Medicine Management', 'description' => 'បញ្ជីឱសថ និងប្រភេទឱសថ', 'route' => 'medicines.index', 'permissions' => ['medicines.view'], 'patterns' => ['medicines.*', 'categories.*'], 'icon' => 'box'],
+        ['slug' => 'receivings', 'km' => 'ទទួលថ្នាំចូល', 'en' => 'Stock Receiving', 'description' => 'ទទួលឱសថចូលឃ្លាំង', 'route' => 'receivings.index', 'permissions' => ['stock.receive'], 'patterns' => ['receivings.*'], 'icon' => 'download'],
+        ['slug' => 'issuings', 'km' => 'បញ្ចេញថ្នាំ', 'en' => 'Stock Issuing', 'description' => 'បញ្ចេញឱសថទៅផ្នែក', 'route' => 'issuings.index', 'permissions' => ['stock.issue'], 'patterns' => ['issuings.*'], 'icon' => 'upload'],
+        ['slug' => 'requests', 'km' => 'សំណើសុំថ្នាំ', 'en' => 'Medicine Requests', 'description' => 'សំណើសុំថ្នាំរបស់ផ្នែក', 'route' => 'requests.index', 'permissions' => ['requests.manage', 'requests.approve'], 'patterns' => ['requests.*'], 'icon' => 'clipboard-list'],
+        ['slug' => 'transfers', 'km' => 'ផ្ទេរថ្នាំរវាងឃ្លាំង', 'en' => 'Stock Transfers', 'description' => 'ផ្ទេរថ្នាំរវាងឃ្លាំង', 'route' => 'transfers.index', 'permissions' => ['transfers.manage', 'transfers.approve'], 'patterns' => ['transfers.*'], 'icon' => 'swap'],
+        ['slug' => 'warehouses', 'km' => 'ឃ្លាំងឱសថ', 'en' => 'Warehouses', 'description' => 'ឃ្លាំងមេ និងឃ្លាំងរង', 'route' => 'warehouses.index', 'permissions' => ['warehouses.manage'], 'patterns' => ['warehouses.*'], 'icon' => 'building'],
+        ['slug' => 'inventory', 'km' => 'គ្រប់គ្រងស្តុក', 'en' => 'Warehouse Inventory', 'description' => 'ស្តុកក្នុងឃ្លាំង', 'route' => 'inventory.index', 'permissions' => ['medicines.view'], 'patterns' => ['inventory.*'], 'icon' => 'box'],
+        ['slug' => 'batches', 'km' => 'គ្រប់គ្រងលេខ Batch', 'en' => 'Batch Management', 'description' => 'លេខ Batch របស់ឱសថ', 'route' => 'batches.index', 'permissions' => ['medicines.view', 'batches.manage'], 'patterns' => ['batches.*'], 'icon' => 'cube'],
+        ['slug' => 'expiration', 'km' => 'ថ្ងៃផុតកំណត់', 'en' => 'Expiration Management', 'description' => 'ឱសថជិតផុតកំណត់', 'route' => 'expiration.index', 'permissions' => ['medicines.view', 'batches.manage'], 'patterns' => ['expiration.*'], 'icon' => 'warning'],
+        ['slug' => 'suppliers', 'km' => 'អ្នកផ្គត់ផ្គង់', 'en' => 'Supplier Management', 'description' => 'បញ្ជីអ្នកផ្គត់ផ្គង់', 'route' => 'suppliers.index', 'permissions' => ['suppliers.manage'], 'patterns' => ['suppliers.*'], 'icon' => 'users'],
+        ['slug' => 'adjustments', 'km' => 'កែតម្រូវស្តុក', 'en' => 'Stock Adjustment', 'description' => 'កែតម្រូវចំនួនស្តុក', 'route' => 'adjustments.index', 'permissions' => ['stock.adjust'], 'patterns' => ['adjustments.*'], 'icon' => 'scale'],
+        ['slug' => 'movements', 'km' => 'ប្រវត្តិចលនាស្តុក', 'en' => 'Stock Movement History', 'description' => 'ប្រវត្តិចលនាស្តុក', 'route' => 'movements.index', 'permissions' => ['medicines.view', 'reports.view'], 'patterns' => ['movements.*'], 'icon' => 'clock'],
+    ];
+
+    /**
+     * True when a department name repeats a module label. Those departments are
+     * the same menu as a module, so the sidebar shows only the module once.
+     */
+    public static function duplicatesModuleName(?string $name): bool
+    {
+        $candidate = mb_strtolower(trim((string) $name));
+
+        if ($candidate === '') {
+            return false;
+        }
+
+        foreach (self::MODULES as $module) {
+            foreach ([$module['km'], $module['en']] as $label) {
+                if (mb_strtolower(trim($label)) === $candidate) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Modules of a department that the user may open.
+     *
+     * @return array<int, array{slug: string, km: string, en: string, description: string, url: string, active: bool, icon: string}>
+     */
+    public static function modulesFor(?User $user, ?Department $department = null): array
+    {
+        if (!$user || !$department) {
+            return [];
+        }
+
+        $modules = [];
+
+        foreach (self::MODULES as $module) {
+            $allowed = false;
+
+            foreach ($module['permissions'] as $permission) {
+                if ($user->hasPermission($permission)) {
+                    $allowed = true;
+                    break;
+                }
+            }
+
+            if (!$allowed) {
+                continue;
+            }
+
+            $modules[] = [
+                'slug' => $module['slug'],
+                'km' => $module['km'],
+                'en' => $module['en'],
+                'description' => $module['description'],
+                'icon' => $module['icon'],
+                'url' => route($module['route']),
+                'active' => request()->routeIs(...$module['patterns']),
+            ];
+        }
+
+        return $modules;
+    }
+
+    /**
      * Create the department table and the users columns when they are missing,
      * and fill the default departments when the list is empty.
      */

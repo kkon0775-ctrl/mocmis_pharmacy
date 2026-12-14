@@ -147,33 +147,12 @@ class DepartmentController extends Controller
     }
 
     /**
-     * @return array<int, array{title: string, description: string, url: string, icon: string}>
+     * Modules of this department that the user may open.
+     *
+     * @return array<int, array{slug: string, km: string, en: string, description: string, url: string, active: bool, icon: string}>
      */
     private function departmentModules($user, Department $department): array
     {
-        $candidates = [
-            ['icon' => 'medicines', 'title' => 'គ្រប់គ្រងថ្នាំ / Medicine Management', 'description' => 'បញ្ជីឱសថ និងប្រភេទឱសថ', 'route' => 'medicines.index', 'permission' => 'medicines.view', 'params' => []],
-            ['icon' => 'receiving', 'title' => 'ទទួលថ្នាំចូល / Stock Receiving', 'description' => 'ទទួលឱសថចូលឃ្លាំង', 'route' => 'receivings.index', 'permission' => 'stock.receive', 'params' => []],
-            ['icon' => 'issuing', 'title' => 'បញ្ចេញថ្នាំ / Stock Issuing', 'description' => 'បញ្ចេញឱសថទៅផ្នែក', 'route' => 'issuings.index', 'permission' => 'stock.issue', 'params' => []],
-            ['icon' => 'requests', 'title' => 'សំណើសុំថ្នាំ / Medicine Requests', 'description' => 'សំណើសុំថ្នាំរបស់ផ្នែក', 'route' => 'requests.index', 'permission' => 'requests.manage', 'params' => []],
-            ['icon' => 'reports', 'title' => 'របាយការណ៍ផ្នែក / Department Reports', 'description' => 'របាយការណ៍បញ្ចេញថ្នាំតាមផ្នែក', 'route' => 'departments.reports', 'permission' => 'reports.view', 'params' => ['department' => $department]],
-        ];
-
-        $modules = [];
-
-        foreach ($candidates as $candidate) {
-            if (!$user->hasPermission($candidate['permission'])) {
-                continue;
-            }
-
-            $modules[] = [
-                'icon' => $candidate['icon'],
-                'title' => $candidate['title'],
-                'description' => $candidate['description'],
-                'url' => route($candidate['route'], $candidate['params']),
-            ];
-        }
-
-        return $modules;
+        return Department::modulesFor($user, $department);
     }
 }

@@ -60,7 +60,7 @@
                    class="flex items-start gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:border-cyan-400 hover:bg-white dark:hover:bg-slate-800 transition-all">
                     <x-icon :name="$module['icon']" class="w-5 h-5 text-cyan-600 shrink-0 mt-0.5" />
                     <span class="min-w-0">
-                        <span class="block text-xs font-bold text-slate-900 dark:text-white truncate">{{ $module['title'] }}</span>
+                        <span class="block text-xs font-bold text-slate-900 dark:text-white truncate">{{ app()->getLocale() === 'en' ? $module['en'] : $module['km'] }}</span>
                         <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ $module['description'] }}</span>
                     </span>
                 </a>

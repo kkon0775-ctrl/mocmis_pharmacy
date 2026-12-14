@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Department;
 use App\Models\Medicine;
 use App\Models\MedicineBatch;
 use App\Models\MedicineCategory;
@@ -15,6 +16,7 @@ use App\Models\StockReceivingItem;
 use App\Models\StockTransfer;
 use App\Models\Supplier;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -22,13 +24,26 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        $data = Cache::remember('dashboard.payload', now()->addSeconds(30), fn () => $this->buildDashboardPayload());
+        // An employee sees dashboard data scoped to the approved department.
+        // Admin and super admin keep the full view.
+        $user = Auth::user();
+        $department = ($user && !$user->hasFullDepartmentAccess() && $user->hasApprovedDepartment())
+            ? $user->department
+            : null;
 
-        return view('dashboard', $data);
+        $data = Cache::remember(
+            'dashboard.payload.' . ($department?->id ?? 'all'),
+            now()->addSeconds(30),
+            fn () => $this->buildDashboardPayload($department)
+        );
+
+        // Keep the Eloquent model out of the cache payload.
+        return view('dashboard', $data + ['dashboardDepartment' => $department]);
     }
 
-    private function buildDashboardPayload(): array
+    private function buildDashboardPayload(?Department $department = null): array
     {
+        $departmentName = $department?->name;
         $today = Carbon::today();
 
         // 1. Core Statistics from real DB records
@@ -79,10 +94,11 @@ class DashboardController extends Controller
               ->where('verification_status', 'verified');
         })->sum('quantity');
 
-        $todayIssuingQty = (int) StockIssuingItem::whereHas('issuing', function ($q) use ($today) {
+        $todayIssuingQty = (int) StockIssuingItem::whereHas('issuing', function ($q) use ($today, $departmentName) {
             $q->whereDate('issuing_date', $today)
               ->where('status', '!=', 'cancelled')
-              ->where('approval_status', 'approved');
+              ->where('approval_status', 'approved')
+              ->when($departmentName, fn ($scope) => $scope->where('receiving_department', $departmentName));
         })->sum('quantity');
 
         $todayReceivingsCount = StockReceiving::whereDate('receiving_date', $today)
@@ -90,6 +106,7 @@ class DashboardController extends Controller
             ->count();
         $todayIssuingsCount = StockIssuing::whereDate('issuing_date', $today)
             ->where('status', '!=', 'cancelled')
+            ->when($departmentName, fn ($q) => $q->where('receiving_department', $departmentName))
             ->count();
 
         // Pending Requests & Transfers counts (real DB telemetry)
@@ -108,7 +125,8 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        $recentIssuings = StockIssuing::latest('issuing_date')
+        $recentIssuings = StockIssuing::when($departmentName, fn ($q) => $q->where('receiving_department', $departmentName))
+            ->latest('issuing_date')
             ->latest('id')
             ->limit(5)
             ->get();
