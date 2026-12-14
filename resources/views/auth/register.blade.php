@@ -158,21 +158,24 @@
                     <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
                         {{ __('សូមជ្រើសរើសផ្នែកតែមួយប៉ុណ្ណោះ') }}
                     </p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="space-y-1.5">
                         @forelse (($departments ?? []) as $department)
                             <label
-                                class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-                                :class="dept == '{{ $department->id }}' ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40' : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80'"
+                                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border cursor-pointer text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors"
+                                :class="dept == '{{ $department->id }}'
+                                    ? 'border-blue-500/60 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold'
+                                    : 'border-transparent hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800/60'"
                             >
                                 <input
                                     type="checkbox"
                                     name="department_id"
                                     value="{{ $department->id }}"
-                                    class="w-4 h-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/30"
+                                    class="sr-only"
                                     :checked="dept == '{{ $department->id }}'"
                                     @change="dept = $event.target.checked ? '{{ $department->id }}' : ''"
                                 >
-                                <span>{{ $department->name }}</span>
+                                <x-icon name="building" class="w-5 h-5 shrink-0" />
+                                <span class="truncate">{{ $department->name }}</span>
                             </label>
                         @empty
                             <p class="text-xs text-slate-500 dark:text-slate-400">
