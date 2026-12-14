@@ -21,7 +21,6 @@ class Department extends Model
      * @var array<int, array{0: string, 1: string}>
      */
     public const DEFAULTS = [
-        ['DEP-STAFF', 'ផ្នែកតាមបុគ្គលិក'],
         ['DEP-RECEIVE', 'ទទួលថ្នាំចូល'],
         ['DEP-ISSUE', 'បញ្ចេញថ្នាំ'],
         ['DEP-REQUEST', 'សំណើសុំថ្នាំ'],
@@ -41,6 +40,7 @@ class Department extends Model
      * @var array<int, string>
      */
     public const LEGACY_CODES = [
+        'DEP-STAFF',
         'DEP-OPD', 'DEP-IPD', 'DEP-ER', 'DEP-ICU', 'DEP-MAT',
         'DEP-OT', 'DEP-DENT', 'DEP-PHARM', 'DEP-PED', 'DEP-INF',
     ];
