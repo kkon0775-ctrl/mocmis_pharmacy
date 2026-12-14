@@ -1,4 +1,109 @@
 <!-- Left Sidebar Navigation for OMCMIS -->
+<style>
+/* 1. Eliminate any scrollbar gutter completely in all browsers */
+.no-scrollbar::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+.no-scrollbar {
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
+}
+
+/* 2. Carved Active Navigation Tab (Inverted Border Radius) */
+.nav-curved-active {
+    position: relative !important;
+    background-color: var(--color-canvas, #edf1f5) !important;
+    color: #2563eb !important;
+    border-radius: 9999px 0 0 9999px !important;
+    margin-right: -2px !important;
+    width: calc(100% + 2px) !important;
+    font-weight: 700 !important;
+    z-index: 30 !important;
+}
+
+.nav-curved-active svg,
+.nav-curved-active div svg {
+    color: #2563eb !important;
+}
+
+/* Top Concave Inverted Curve */
+.nav-curved-active::before {
+    content: "" !important;
+    position: absolute !important;
+    top: -20px !important;
+    right: 0 !important;
+    width: 20px !important;
+    height: 20px !important;
+    background: radial-gradient(circle at top left, transparent 19.5px, var(--color-canvas, #edf1f5) 20px) !important;
+    pointer-events: none !important;
+    z-index: 30 !important;
+}
+
+/* Bottom Concave Inverted Curve */
+.nav-curved-active::after {
+    content: "" !important;
+    position: absolute !important;
+    bottom: -20px !important;
+    right: 0 !important;
+    width: 20px !important;
+    height: 20px !important;
+    background: radial-gradient(circle at bottom left, transparent 19.5px, var(--color-canvas, #edf1f5) 20px) !important;
+    pointer-events: none !important;
+    z-index: 30 !important;
+}
+
+/* Dark Mode Inverted Curves */
+:where(.dark, .dark *) .nav-curved-active,
+html.dark .nav-curved-active {
+    background-color: #020617 !important;
+    color: #60a5fa !important;
+}
+
+:where(.dark, .dark *) .nav-curved-active svg,
+:where(.dark, .dark *) .nav-curved-active div svg,
+html.dark .nav-curved-active svg,
+html.dark .nav-curved-active div svg {
+    color: #60a5fa !important;
+}
+
+:where(.dark, .dark *) .nav-curved-active::before,
+html.dark .nav-curved-active::before {
+    background: radial-gradient(circle at top left, transparent 19.5px, #020617 20px) !important;
+}
+
+:where(.dark, .dark *) .nav-curved-active::after,
+html.dark .nav-curved-active::after {
+    background: radial-gradient(circle at bottom left, transparent 19.5px, #020617 20px) !important;
+}
+
+/* 3. Smooth Modern Hover Effect for Inactive Sidebar Menu Items */
+#sidebar-nav-scroll a:not(.nav-curved-active) {
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#sidebar-nav-scroll a:not(.nav-curved-active) svg,
+#sidebar-nav-scroll a:not(.nav-curved-active) span {
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease;
+}
+
+#sidebar-nav-scroll a:not(.nav-curved-active):hover {
+    background: linear-gradient(90deg, var(--nav-hover-bg, rgba(37, 99, 235, 0.22)) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
+    color: #ffffff !important;
+    box-shadow: inset 3px 0 0 var(--nav-accent, #3b82f6);
+}
+
+#sidebar-nav-scroll a:not(.nav-curved-active):hover svg {
+    transform: scale(1.1);
+}
+
+#sidebar-nav-scroll a:not(.nav-curved-active):hover span {
+    transform: translateX(4px);
+}
+</style>
 
 <aside
     :class="{
@@ -53,119 +158,200 @@
             </span>
         </a>
 
-        {{-- Departments: the original list, every row in order. Only the
-             approved department unlocks and shows its child modules. Every
-             other department stays visible but locked: no link, no expansion. --}}
-        @php
-            $sidebarDepartments = $sidebarDepartments ?? collect();
-            $sidebarDepartmentId = $sidebarDepartmentId ?? null;
-            $sidebarAllDepartments = $sidebarAllDepartments ?? false;
-            $sidebarModuleDepartmentId = $sidebarModuleDepartmentId ?? null;
-            $sidebarReportDepartment = $sidebarReportDepartment ?? null;
-            $sidebarModules = $sidebarModules ?? [];
-        @endphp
-        @if($sidebarDepartments->isNotEmpty() || !empty($sidebarModules))
+        @if(auth()->user()?->hasPermission('medicines.view') || auth()->user()?->hasPermission('batches.manage'))
+        <!-- Section Header: Medicine & Inventory -->
         <div class="px-3 pt-3 pb-1" :class="{ 'lg:hidden': sidebarCollapsed }">
             <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                {{ app()->getLocale() === 'en' ? 'Departments' : 'ផ្នែកទទួលបន្ទុក' }}
+                {{ app()->getLocale() === 'en' ? 'Medicine & Inventory' : 'គ្រប់គ្រងថ្នាំ & ស្តុក' }}
             </span>
         </div>
-
-        @foreach($sidebarDepartments as $department)
-            @php
-                $currentDepartment = request()->route('department');
-                $currentDepartmentId = $currentDepartment instanceof \App\Models\Department ? $currentDepartment->id : $currentDepartment;
-                $departmentIsCurrent = (string) $currentDepartmentId === (string) $department->id && request()->routeIs('departments.*');
-                $departmentUnlocked = $sidebarAllDepartments || $sidebarDepartmentId === (int) $department->id;
-                $showModules = $departmentUnlocked && $sidebarModuleDepartmentId !== null && (int) $sidebarModuleDepartmentId === (int) $department->id;
-            @endphp
-
-            @if($departmentUnlocked)
-            <a href="{{ route('departments.show', $department) }}"
-               data-department-unlocked="{{ $department->id }}"
-               style="--nav-accent: #22d3ee; --nav-hover-bg: rgba(6, 182, 212, 0.2);"
-               class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ $departmentIsCurrent ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
-               title="{{ $department->name }}">
-                <x-icon name="building" class="w-5 h-5 shrink-0 {{ $departmentIsCurrent ? 'text-blue-600' : 'text-slate-400 group-hover:text-cyan-400' }}" />
-                <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
-                    {{ $department->name }}
-                </span>
-            </a>
-
-                @if($showModules && !empty($sidebarModules))
-                    @foreach($sidebarModules as $module)
-                    <a href="{{ $module['url'] }}"
-                       data-department-module="{{ $module['slug'] }}"
-                       class="flex items-center gap-2.5 pl-10 pr-3 py-1.5 rounded-l-full text-[11px] font-semibold transition-all group {{ $module['active'] ? 'nav-curved-active' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}"
-                       @if($module['active']) aria-current="page" @endif
-                       :class="{ 'lg:hidden': sidebarCollapsed }"
-                       title="{{ app()->getLocale() === 'en' ? $module['en'] : $module['km'] }}">
-                        <x-icon :name="$module['icon']" class="w-3.5 h-3.5 shrink-0" />
-                        <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
-                            {{ app()->getLocale() === 'en' ? $module['en'] : $module['km'] }}
-                        </span>
-                    </a>
-                    @endforeach
-                @endif
-            @else
-            <div data-department-locked="{{ $department->id }}"
-                 aria-disabled="true"
-                 title="You do not have permission to access this department."
-                 class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold text-slate-500/80 opacity-70 cursor-not-allowed select-none">
-                <svg class="w-5 h-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                </svg>
-                <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
-                    {{ $department->name }}
-                </span>
-                <span class="sr-only">You do not have permission to access this department.</span>
-            </div>
-            @endif
-        @endforeach
-
         @endif
 
-        {{-- Department reports: the approved department only --}}
-        @if($sidebarReportDepartment && auth()->user()?->hasPermission('reports.view'))
-        <div class="px-3 pt-3 pb-1" :class="{ 'lg:hidden': sidebarCollapsed }">
-            <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                {{ app()->getLocale() === 'en' ? 'Reports' : 'របាយការណ៍' }}
-            </span>
-        </div>
-
-        <a href="{{ route('departments.reports', $sidebarReportDepartment) }}"
-           data-department-reports="{{ $sidebarReportDepartment->id }}"
-           style="--nav-accent: #34d399; --nav-hover-bg: rgba(16, 185, 129, 0.2);"
-           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('departments.reports*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
-           title="{{ app()->getLocale() === 'en' ? 'Department Reports' : 'របាយការណ៍ផ្នែក' }}">
-            <x-icon name="chart-bar" class="w-5 h-5 shrink-0 {{ request()->routeIs('departments.reports*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-emerald-400' }}" />
+        @if(auth()->user()?->hasPermission('medicines.view'))
+        <!-- 2. គ្រប់គ្រងថ្នាំ (Medicine Management) -->
+        <a href="{{ route('medicines.index') }}"
+           style="--nav-accent: #22d3ee; --nav-hover-bg: rgba(6, 182, 212, 0.2);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('medicines.*', 'categories.*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Medicine Management' : 'គ្រប់គ្រងថ្នាំ' }}">
+            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('medicines.*', 'categories.*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-cyan-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+            </svg>
             <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
-                {{ app()->getLocale() === 'en' ? 'Department Reports' : 'របាយការណ៍ផ្នែក' }}
+                {{ app()->getLocale() === 'en' ? 'Medicine Management' : 'គ្រប់គ្រងថ្នាំ' }}
             </span>
         </a>
         @endif
 
-        {{-- Administration: keep the original section, but draw it only when the
-             user holds one of the admin permissions. --}}
-        @php
-            $adminUser = auth()->user();
-            $showAdministration = $adminUser && (
-                $adminUser->hasPermission('users.manage')
-                || $adminUser->hasPermission('roles.manage')
-                || $adminUser->hasPermission('settings.manage')
-                || $adminUser->hasPermission('audit_logs.view')
-                || ($adminUser->hasPermission('reports.view') && $adminUser->hasFullDepartmentAccess())
-            );
-        @endphp
-
-        @if($showAdministration)
-        <!-- Section Header: Administration -->
+        <!-- Section Header: Warehouse Operations -->
         <div class="px-3 pt-3 pb-1" :class="{ 'lg:hidden': sidebarCollapsed }">
             <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                {{ app()->getLocale() === 'en' ? 'Administration' : 'រដ្ឋបាល' }}
+                {{ app()->getLocale() === 'en' ? 'Warehouse Operations' : 'ប្រតិបត្តិការឃ្លាំង' }}
             </span>
         </div>
+
+        @if(auth()->user()?->hasPermission('stock.receive'))
+        <!-- 4. ទទួលថ្នាំចូល (Stock Receiving) -->
+        <a href="{{ route('receivings.index') }}"
+           style="--nav-accent: #34d399; --nav-hover-bg: rgba(16, 185, 129, 0.2);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('receivings.*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Stock Receiving' : 'ទទួលថ្នាំចូល' }}">
+            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('receivings.*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-emerald-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Stock Receiving' : 'ទទួលថ្នាំចូល' }}
+            </span>
+        </a>
         @endif
+
+        @if(auth()->user()?->hasPermission('stock.issue'))
+        <!-- 5. បញ្ចេញថ្នាំ (Stock Issuing) -->
+        <a href="{{ route('issuings.index') }}"
+           style="--nav-accent: #60a5fa; --nav-hover-bg: rgba(59, 130, 246, 0.22);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('issuings.*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Stock Issuing' : 'បញ្ចេញថ្នាំ' }}">
+            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('issuings.*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-blue-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Stock Issuing' : 'បញ្ចេញថ្នាំ' }}
+            </span>
+        </a>
+        @endif
+
+        @if(auth()->user()?->hasPermission('requests.manage') || auth()->user()?->hasPermission('requests.approve'))
+        <!-- សំណើសុំថ្នាំ (Medicine Requests) -->
+        <a href="{{ route('requests.index') }}"
+           style="--nav-accent: #818cf8; --nav-hover-bg: rgba(99, 102, 241, 0.22);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('requests.*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Medicine Requests' : 'សំណើសុំថ្នាំ' }}">
+            <x-icon name="clipboard-list" class="w-5 h-5 shrink-0 {{ request()->routeIs('requests.*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-indigo-400' }}" />
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Medicine Requests' : 'សំណើសុំថ្នាំ' }}
+            </span>
+        </a>
+        @endif
+
+        @if(auth()->user()?->hasPermission('transfers.manage') || auth()->user()?->hasPermission('transfers.approve'))
+        <!-- ផ្ទេរថ្នាំរវាងឃ្លាំង (Stock Transfers) -->
+        <a href="{{ route('transfers.index') }}"
+           style="--nav-accent: #c084fc; --nav-hover-bg: rgba(168, 85, 247, 0.22);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('transfers.*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Stock Transfers' : 'ផ្ទេរថ្នាំរវាងឃ្លាំង' }}">
+            <x-icon name="swap" class="w-5 h-5 shrink-0 {{ request()->routeIs('transfers.*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-purple-400' }}" />
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Stock Transfers' : 'ផ្ទេរថ្នាំរវាងឃ្លាំង' }}
+            </span>
+        </a>
+        @endif
+
+        @if(auth()->user()?->hasPermission('warehouses.manage'))
+        <!-- ឃ្លាំងឱសថ (Warehouses) -->
+        <a href="{{ route('warehouses.index') }}"
+           style="--nav-accent: #2dd4bf; --nav-hover-bg: rgba(20, 184, 166, 0.2);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('warehouses.*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Warehouses' : 'ឃ្លាំងឱសថ' }}">
+            <x-icon name="building" class="w-5 h-5 shrink-0 {{ request()->routeIs('warehouses.*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-teal-400' }}" />
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Warehouses' : 'ឃ្លាំងឱសថ' }}
+            </span>
+        </a>
+        @endif
+
+        @if(auth()->user()?->hasPermission('medicines.view'))
+        <!-- 6. គ្រប់គ្រងស្តុក (Warehouse Inventory) -->
+        <a href="{{ route('inventory.index') }}"
+           style="--nav-accent: #38bdf8; --nav-hover-bg: rgba(14, 165, 233, 0.2);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('inventory.index') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Warehouse Inventory' : 'គ្រប់គ្រងស្តុក' }}">
+            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('inventory.index') ? 'text-blue-600' : 'text-slate-400 group-hover:text-sky-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+            </svg>
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Warehouse Inventory' : 'គ្រប់គ្រងស្តុក' }}
+            </span>
+        </a>
+        @endif
+
+        @if(auth()->user()?->hasPermission('medicines.view') || auth()->user()?->hasPermission('batches.manage'))
+        <!-- 7. គ្រប់គ្រងលេខ Batch (Batch Management) -->
+        <a href="{{ route('batches.index') }}"
+           style="--nav-accent: #c084fc; --nav-hover-bg: rgba(168, 85, 247, 0.2);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('batches.*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Batch Management' : 'គ្រប់គ្រងលេខ Batch' }}">
+            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('batches.*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-purple-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7.875 14.25l1.214 1.942a2.25 2.25 0 001.908 1.058h2.006c.776 0 1.497-.4 1.908-1.058l1.214-1.942M2.41 9h4.636a2.25 2.25 0 011.872.992l1.64 2.46a2.25 2.25 0 001.872.992h.744a2.25 2.25 0 001.872-.992l1.64-2.46A2.25 2.25 0 0116.954 9h4.636M2.41 9a2.25 2.25 0 00-1.996 2.443l1.125 9A2.25 2.25 0 003.784 22.5h16.432a2.25 2.25 0 002.245-2.057l1.125-9A2.25 2.25 0 0021.59 9m-19.18 0A2.25 2.25 0 014.654 6.75h14.692a2.25 2.25 0 012.245 2.25" />
+            </svg>
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Batch Management' : 'គ្រប់គ្រងលេខ Batch' }}
+            </span>
+        </a>
+
+        <!-- 8. ថ្ងៃផុតកំណត់ (Expiration Management) -->
+        <a href="{{ route('expiration.index') }}"
+           style="--nav-accent: #fb7185; --nav-hover-bg: rgba(244, 63, 94, 0.22);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('expiration.*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Expiration Management' : 'ថ្ងៃផុតកំណត់' }}">
+            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('expiration.*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-rose-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Expiration Management' : 'ថ្ងៃផុតកំណត់' }}
+            </span>
+        </a>
+        @endif
+
+        @if(auth()->user()?->hasPermission('suppliers.manage'))
+        <!-- 9. អ្នកផ្គត់ផ្គង់ (Supplier Management) -->
+        <a href="{{ route('suppliers.index') }}"
+           style="--nav-accent: #fbbf24; --nav-hover-bg: rgba(245, 158, 11, 0.2);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('suppliers.*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Supplier Management' : 'អ្នកផ្គត់ផ្គង់' }}">
+            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('suppliers.*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-amber-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
+            </svg>
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Supplier Management' : 'អ្នកផ្គត់ផ្គង់' }}
+            </span>
+        </a>
+        @endif
+
+        @if(auth()->user()?->hasPermission('stock.adjust'))
+        <!-- 10. កែតម្រូវស្តុក (Stock Adjustment) -->
+        <a href="{{ route('adjustments.index') }}"
+           style="--nav-accent: #fbbf24; --nav-hover-bg: rgba(245, 158, 11, 0.2);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('adjustments.*') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Stock Adjustment' : 'កែតម្រូវស្តុក' }}">
+            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('adjustments.*') ? 'text-blue-600' : 'text-slate-400 group-hover:text-amber-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+            </svg>
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Stock Adjustment' : 'កែតម្រូវស្តុក' }}
+            </span>
+        </a>
+        @endif
+
+        @if(auth()->user()?->hasPermission('medicines.view') || auth()->user()?->hasPermission('reports.view'))
+        <!-- 11. ប្រវត្តិចលនាស្តុក (Stock Movement History) -->
+        <a href="{{ route('movements.index') }}"
+           style="--nav-accent: #818cf8; --nav-hover-bg: rgba(99, 102, 241, 0.2);"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ request()->routeIs('movements.index') ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+           title="{{ app()->getLocale() === 'en' ? 'Stock Movement History' : 'ប្រវត្តិចលនាស្តុក' }}">
+            <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('movements.index') ? 'text-blue-600' : 'text-slate-400 group-hover:text-indigo-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                {{ app()->getLocale() === 'en' ? 'Stock Movement History' : 'ប្រវត្តិចលនាស្តុក' }}
+            </span>
+        </a>
+        @endif
+
+        <!-- Section Header: Administration & Reports -->
+        <div class="px-3 pt-3 pb-1" :class="{ 'lg:hidden': sidebarCollapsed }">
+            <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                {{ app()->getLocale() === 'en' ? 'Administration & Reports' : 'រដ្ឋបាល & របាយការណ៍' }}
+            </span>
+        </div>
 
         @if(auth()->user()?->hasPermission('users.manage'))
         <!-- 12. គ្រប់គ្រងអ្នកប្រើប្រាស់ (User Management) -->
@@ -197,9 +383,7 @@
         </a>
         @endif
 
-        {{-- Employees use the department reports menu above. The global report
-             page stays for admin and super admin only. --}}
-        @if(auth()->user()?->hasPermission('reports.view') && auth()->user()?->hasFullDepartmentAccess())
+        @if(auth()->user()?->hasPermission('reports.view'))
         <!-- 14. របាយការណ៍ និងស្ថិតិ (Reports and Statistics) -->
         <a href="{{ route('reports.index') }}"
            style="--nav-accent: #34d399; --nav-hover-bg: rgba(16, 185, 129, 0.2);"
