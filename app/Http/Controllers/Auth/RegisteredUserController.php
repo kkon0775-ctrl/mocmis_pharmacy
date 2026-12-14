@@ -23,6 +23,8 @@ class RegisteredUserController extends Controller
      */
     public function create()
     {
+        Department::ensureReady();
+
         return view('auth.register', [
             'departments' => $this->availableDepartments(),
         ]);

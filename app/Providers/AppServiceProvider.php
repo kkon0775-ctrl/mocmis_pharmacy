@@ -31,7 +31,19 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.sidebar', function ($view): void {
             $user = Auth::user();
 
-            if (!$user || !Schema::hasTable('departments')) {
+            if (!$user) {
+                $view->with([
+                    'sidebarDepartments' => collect(),
+                    'sidebarDepartmentId' => null,
+                    'sidebarAllDepartments' => false,
+                ]);
+
+                return;
+            }
+
+            Department::ensureReady();
+
+            if (!Schema::hasTable('departments')) {
                 $view->with([
                     'sidebarDepartments' => collect(),
                     'sidebarDepartmentId' => null,
