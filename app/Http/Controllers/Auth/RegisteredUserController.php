@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 
@@ -43,6 +44,27 @@ class RegisteredUserController extends Controller
     }
 
     /**
+     * Build a unique username from the email address, since the user does not type one.
+     */
+    private function makeUsername(string $email): string
+    {
+        $base = Str::lower(Str::before($email, '@'));
+        $base = preg_replace('/[^a-z0-9_.-]/', '', $base) ?: 'user';
+        $base = trim($base, '.-_') ?: 'user';
+        $base = substr($base, 0, 40);
+
+        $username = $base;
+        $suffix = 1;
+
+        while (User::where('username', $username)->exists()) {
+            $suffix++;
+            $username = $base . $suffix;
+        }
+
+        return $username;
+    }
+
+    /**
      * Handle an incoming registration request.
      */
     public function store(Request $request)
@@ -51,7 +73,6 @@ class RegisteredUserController extends Controller
 
         $request->validate([
             'name'                  => ['required', 'string', 'max:255'],
-            'username'              => ['required', 'string', 'max:50', 'alpha_dash', 'unique:' . User::class],
             'email'                 => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'phone_number'          => ['nullable', 'string', 'max:30'],
             'department_id'         => $departmentsAvailable
@@ -60,9 +81,6 @@ class RegisteredUserController extends Controller
             'password'              => ['required', 'confirmed', Rules\Password::defaults()],
         ], [
             'name.required'         => 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នក',
-            'username.required'     => 'សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (Username)',
-            'username.unique'       => 'ឈ្មោះអ្នកប្រើប្រាស់នេះមានក្នុងប្រព័ន្ធរួចហើយ',
-            'username.alpha_dash'   => 'ឈ្មោះអ្នកប្រើប្រាស់អាចផ្ទុកតែអក្សរ លេខ និងសញ្ញាដក ឬគូសក្រោមប៉ុណ្ណោះ',
             'email.required'        => 'សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែល',
             'email.unique'          => 'អ៊ីមែលនេះត្រូវបានប្រើប្រាស់រួចហើយ',
             'department_id.required' => 'សូមជ្រើសរើសផ្នែករបស់អ្នក',
@@ -74,7 +92,7 @@ class RegisteredUserController extends Controller
         $user = DB::transaction(function () use ($request) {
             $user = User::create([
                 'name'         => $request->name,
-                'username'     => strtolower(trim($request->username)),
+                'username'     => $this->makeUsername($request->email),
                 'email'        => strtolower(trim($request->email)),
                 'phone_number' => $request->phone_number,
                 'department_id' => $request->department_id ?: null,
