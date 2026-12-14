@@ -39,7 +39,7 @@ class RegisteredUserController extends Controller
             return collect();
         }
 
-        return Department::active()->orderBy('name')->get(['id', 'code', 'name', 'name_km']);
+        return Department::active()->orderBy('id')->get(['id', 'code', 'name', 'name_km']);
     }
 
     /**

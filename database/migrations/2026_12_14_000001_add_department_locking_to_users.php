@@ -39,7 +39,7 @@ return new class extends Migration
 
         $now = now();
 
-        foreach ($this->defaultDepartments() as [$code, $name, $nameKm]) {
+        foreach (\App\Models\Department::DEFAULTS as [$code, $name]) {
             $existing = DB::table('departments')->where('name', $name)->first();
 
             if ($existing) {
@@ -54,7 +54,7 @@ return new class extends Migration
             DB::table('departments')->insert([
                 'code' => $code,
                 'name' => $name,
-                'name_km' => $nameKm,
+                'name_km' => $name,
                 'is_active' => true,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -75,24 +75,5 @@ return new class extends Migration
                 $table->dropColumn('department_id');
             });
         }
-    }
-
-    /**
-     * @return array<int, array{0: string, 1: string, 2: string}>
-     */
-    private function defaultDepartments(): array
-    {
-        return [
-            ['DEP-OPD', 'ផ្នែកជំងឺក្រៅ (OPD Consultation)', 'ផ្នែកជំងឺក្រៅ'],
-            ['DEP-IPD', 'ផ្នែកជំងឺសម្រាកពេទ្យ (IPD Ward)', 'ផ្នែកជំងឺសម្រាកពេទ្យ'],
-            ['DEP-ER', 'ផ្នែកសង្គ្រោះបន្ទាន់ (Emergency / ER)', 'ផ្នែកសង្គ្រោះបន្ទាន់'],
-            ['DEP-ICU', 'ផ្នែកសង្គ្រោះបន្ទាន់កម្រិតធ្ងន់ (ICU)', 'ផ្នែក ICU'],
-            ['DEP-MAT', 'ផ្នែកសម្ភព និងរោគស្ត្រី (Maternity & Gynecology)', 'ផ្នែកសម្ភព និងរោគស្ត្រី'],
-            ['DEP-OT', 'ផ្នែកវះកាត់ (Operation Theater / OT)', 'ផ្នែកវះកាត់'],
-            ['DEP-DENT', 'ផ្នែកសុខភាពមាត់ធ្មេញ (Dental Clinic)', 'ផ្នែកសុខភាពមាត់ធ្មេញ'],
-            ['DEP-PHARM', 'ឱសថស្ថានមន្ទីរពេទ្យ (Hospital Pharmacy Unit)', 'ឱសថស្ថានមន្ទីរពេទ្យ'],
-            ['DEP-PED', 'ផ្នែកជំងឺកុមារ (Pediatrics)', 'ផ្នែកជំងឺកុមារ'],
-            ['DEP-INF', 'ផ្នែកជំងឺឆ្លង (Infectious Diseases)', 'ផ្នែកជំងឺឆ្លង'],
-        ];
     }
 };

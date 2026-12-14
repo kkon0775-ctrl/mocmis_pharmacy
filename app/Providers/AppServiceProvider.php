@@ -54,7 +54,7 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $view->with([
-                'sidebarDepartments' => Department::active()->orderBy('name')->get(),
+                'sidebarDepartments' => Department::active()->orderBy('id')->get(),
                 'sidebarDepartmentId' => $user->hasApprovedDepartment() ? (int) $user->department_id : null,
                 'sidebarAllDepartments' => $user->hasFullDepartmentAccess(),
             ]);

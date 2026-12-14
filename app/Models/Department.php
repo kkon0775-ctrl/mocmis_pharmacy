@@ -16,21 +16,33 @@ class Department extends Model
     protected $guarded = [];
 
     /**
-     * Default hospital departments (code, name, Khmer name).
+     * Default departments (code, name). The list order is the display order.
      *
-     * @var array<int, array{0: string, 1: string, 2: string}>
+     * @var array<int, array{0: string, 1: string}>
      */
     public const DEFAULTS = [
-        ['DEP-OPD', 'ផ្នែកជំងឺក្រៅ (OPD Consultation)', 'ផ្នែកជំងឺក្រៅ'],
-        ['DEP-IPD', 'ផ្នែកជំងឺសម្រាកពេទ្យ (IPD Ward)', 'ផ្នែកជំងឺសម្រាកពេទ្យ'],
-        ['DEP-ER', 'ផ្នែកសង្គ្រោះបន្ទាន់ (Emergency / ER)', 'ផ្នែកសង្គ្រោះបន្ទាន់'],
-        ['DEP-ICU', 'ផ្នែកសង្គ្រោះបន្ទាន់កម្រិតធ្ងន់ (ICU)', 'ផ្នែក ICU'],
-        ['DEP-MAT', 'ផ្នែកសម្ភព និងរោគស្ត្រី (Maternity & Gynecology)', 'ផ្នែកសម្ភព និងរោគស្ត្រី'],
-        ['DEP-OT', 'ផ្នែកវះកាត់ (Operation Theater / OT)', 'ផ្នែកវះកាត់'],
-        ['DEP-DENT', 'ផ្នែកសុខភាពមាត់ធ្មេញ (Dental Clinic)', 'ផ្នែកសុខភាពមាត់ធ្មេញ'],
-        ['DEP-PHARM', 'ឱសថស្ថានមន្ទីរពេទ្យ (Hospital Pharmacy Unit)', 'ឱសថស្ថានមន្ទីរពេទ្យ'],
-        ['DEP-PED', 'ផ្នែកជំងឺកុមារ (Pediatrics)', 'ផ្នែកជំងឺកុមារ'],
-        ['DEP-INF', 'ផ្នែកជំងឺឆ្លង (Infectious Diseases)', 'ផ្នែកជំងឺឆ្លង'],
+        ['DEP-STAFF', 'ផ្នែកតាមបុគ្គលិក'],
+        ['DEP-RECEIVE', 'ទទួលថ្នាំចូល'],
+        ['DEP-ISSUE', 'បញ្ចេញថ្នាំ'],
+        ['DEP-REQUEST', 'សំណើសុំថ្នាំ'],
+        ['DEP-TRANSFER', 'ផ្ទេរថ្នាំរវាងឃ្លាំង'],
+        ['DEP-WAREHOUSE', 'ឃ្លាំងឱសថ'],
+        ['DEP-STOCK', 'គ្រប់គ្រងស្តុក'],
+        ['DEP-BATCH', 'គ្រប់គ្រងលេខ Batch'],
+        ['DEP-EXPIRY', 'ថ្ងៃថ្នាំផុតកំណត់'],
+        ['DEP-SUPPLIER', 'អ្នកផ្គត់ផ្គង់'],
+        ['DEP-ADJUST', 'កែតម្រូវស្តុក'],
+        ['DEP-MOVEMENT', 'ប្រវត្តិចលនាស្តុក'],
+    ];
+
+    /**
+     * Codes of the old default list. They stay in the table but are hidden.
+     *
+     * @var array<int, string>
+     */
+    public const LEGACY_CODES = [
+        'DEP-OPD', 'DEP-IPD', 'DEP-ER', 'DEP-ICU', 'DEP-MAT',
+        'DEP-OT', 'DEP-DENT', 'DEP-PHARM', 'DEP-PED', 'DEP-INF',
     ];
 
     /**
@@ -52,20 +64,36 @@ class Department extends Model
                 });
             }
 
-            if (!DB::table('departments')->exists()) {
-                $now = now();
+            $now = now();
 
-                foreach (self::DEFAULTS as [$code, $name, $nameKm]) {
-                    DB::table('departments')->insert([
-                        'code' => $code,
+            foreach (self::DEFAULTS as [$code, $name]) {
+                $existing = DB::table('departments')->where('code', $code)->first();
+
+                if ($existing) {
+                    DB::table('departments')->where('id', $existing->id)->update([
                         'name' => $name,
-                        'name_km' => $nameKm,
+                        'name_km' => $name,
                         'is_active' => true,
-                        'created_at' => $now,
                         'updated_at' => $now,
                     ]);
+
+                    continue;
                 }
+
+                DB::table('departments')->insert([
+                    'code' => $code,
+                    'name' => $name,
+                    'name_km' => $name,
+                    'is_active' => true,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
             }
+
+            DB::table('departments')->whereIn('code', self::LEGACY_CODES)->update([
+                'is_active' => false,
+                'updated_at' => $now,
+            ]);
 
             if (Schema::hasTable('users') && !Schema::hasColumn('users', 'department_id')) {
                 Schema::table('users', function (Blueprint $table): void {

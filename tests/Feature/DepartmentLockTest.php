@@ -145,8 +145,8 @@ class DepartmentLockTest extends TestCase
      */
     private function departments(): array
     {
-        $opd = Department::where('code', 'DEP-OPD')->firstOrFail();
-        $ipd = Department::where('code', 'DEP-IPD')->firstOrFail();
+        $opd = Department::where('code', 'DEP-RECEIVE')->firstOrFail();
+        $ipd = Department::where('code', 'DEP-ISSUE')->firstOrFail();
 
         return [$opd, $ipd];
     }
