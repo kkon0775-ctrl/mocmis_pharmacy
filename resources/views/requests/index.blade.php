@@ -94,6 +94,8 @@
                                 <x-row-actions
                                     :view="route('requests.show', $req)"
                                     :edit="$req->status === 'draft' ? route('requests.edit', $req) : null"
+                                    :delete="route('requests.destroy', $req)"
+                                    confirm="តើអ្នកប្រាកដថាចង់លុបប័ណ្ណសំណើសុំថ្នាំនេះទេ?"
                                 />
                             </td>
                         </tr>

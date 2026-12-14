@@ -65,4 +65,28 @@ class RoleController extends Controller
         return redirect()->route('roles.index')
             ->with('success', "សិទ្ធិអនុញ្ញាតសម្រាប់តួនាទី «{$role->display_name_km}» ត្រូវបានកែប្រែដោយជោគជ័យ!");
     }
+
+    public function destroy(Role $role)
+    {
+        if ($role->name === 'admin') {
+            return back()->with('error', 'មិនអាចលុបតួនាទី admin បានឡើយ!');
+        }
+
+        if ($role->users()->exists()) {
+            return back()->with('error', "មិនអាចលុបតួនាទី «{$role->display_name_km}» បានទេ ពីព្រោះនៅមានអ្នកប្រើប្រាស់ភ្ជាប់នឹងតួនាទីនេះ!");
+        }
+
+        $displayName = $role->display_name_km;
+        $name = $role->name;
+
+        DB::transaction(function () use ($role) {
+            $role->permissions()->detach();
+            $role->delete();
+
+            AuditLog::log('DELETE', 'Roles', null, ['role' => $role->name]);
+        });
+
+        return redirect()->route('roles.index')
+            ->with('success', "តួនាទី «{$displayName}» ({$name}) ត្រូវបានលុបចេញដោយជោគជ័យ!");
+    }
 }

@@ -106,6 +106,31 @@ class WarehouseController extends Controller
             ->with('success', "ព័ត៌មានឃ្លាំង «{$warehouse->name}» ត្រូវបានកែប្រែដោយជោគជ័យ!");
     }
 
+    public function destroy(Warehouse $warehouse)
+    {
+        if ($warehouse->type === 'main') {
+            return back()->with('error', 'មិនអាចលុបឃ្លាំងមេបានឡើយ!');
+        }
+
+        if ($warehouse->batches()->exists()) {
+            return back()->with('error', "មិនអាចលុបឃ្លាំង «{$warehouse->name}» បានទេ ពីព្រោះនៅមានទិន្នន័យ Batch ភ្ជាប់នឹងឃ្លាំងនេះ!");
+        }
+
+        if ($warehouse->outgoingTransfers()->exists() || $warehouse->incomingTransfers()->exists()) {
+            return back()->with('error', "មិនអាចលុបឃ្លាំង «{$warehouse->name}» បានទេ ពីព្រោះមានប័ណ្ណផ្ទេរភ្ជាប់នឹងឃ្លាំងនេះ!");
+        }
+
+        $name = $warehouse->name;
+        $old = $warehouse->toArray();
+
+        $warehouse->delete();
+
+        AuditLog::log('DELETE', 'Warehouses', null, $old);
+
+        return redirect()->route('warehouses.index')
+            ->with('success', "ឃ្លាំង «{$name}» ត្រូវបានលុបចេញដោយជោគជ័យ!");
+    }
+
     public function toggleActive(Warehouse $warehouse)
     {
         if ($warehouse->is_active && $warehouse->batches()->where('remaining_quantity', '>', 0)->exists()) {

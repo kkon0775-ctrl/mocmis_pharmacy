@@ -97,11 +97,23 @@
                         @endif
                     </span>
                     @if(auth()->user()?->isAdmin())
-                    <a href="{{ route('roles.edit', $role) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 hover:bg-purple-100 text-xs font-bold transition-all">
-                        <x-icon name="pencil" class="w-3.5 h-3.5" />
-                        <span>កែប្រែសិទ្ធិ</span>
-                        <span>→</span>
-                    </a>
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('roles.edit', $role) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 hover:bg-purple-100 text-xs font-bold transition-all">
+                            <x-icon name="pencil" class="w-3.5 h-3.5" />
+                            <span>កែប្រែសិទ្ធិ</span>
+                            <span>→</span>
+                        </a>
+                        @if($role->name !== 'admin' && $role->users_count === 0)
+                        <form action="{{ route('roles.destroy', $role) }}" method="POST" class="inline" onsubmit="return confirm({{ \Illuminate\Support\Js::from('តើអ្នកប្រាកដថាចង់លុបតួនាទីនេះទេ?') }})">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" title="លុប" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-bold transition-all cursor-pointer">
+                                <x-icon name="trash" class="w-3.5 h-3.5" />
+                                <span>លុប</span>
+                            </button>
+                        </form>
+                        @endif
+                    </div>
                     @endif
                 </div>
             </div>

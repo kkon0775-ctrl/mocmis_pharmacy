@@ -263,6 +263,147 @@ class StockAdjustmentController extends Controller
         return back()->with('info', "ប័ណ្ណកែតម្រូវស្តុក «{$adjustment->adjustment_number}» ត្រូវបានបដិសេធ!");
     }
 
+    public function edit(StockAdjustment $adjustment)
+    {
+        $adjustment->load('items.medicine', 'items.batch');
+
+        $reasons = [
+            'physical_count' => 'ការរាប់ស្តុកជាក់ស្តែង (Physical Count Discrepancy)',
+            'damaged'        => 'ខូចគុណភាព ឬបែកបាក់ (Damaged / Broken)',
+            'expired'        => 'ហួសកាលបរិច្ឆេទប្រើប្រាស់ (Expired)',
+            'loss'           => 'បាត់បង់ស្តុក (Loss / Discrepancy)',
+            'return'         => 'ទំនិញប្រគល់ត្រឡប់ចូលឃ្លាំង (Return to Warehouse)',
+            'other'          => 'មូលហេតុផ្សេងៗ (Other)',
+        ];
+
+        return view('adjustments.edit', compact('adjustment', 'reasons'));
+    }
+
+    public function update(Request $request, StockAdjustment $adjustment)
+    {
+        $request->validate([
+            'adjustment_date' => ['required', 'date'],
+            'reason'          => ['required', 'in:physical_count,damaged,expired,loss,return,other'],
+            'notes'           => ['nullable', 'string'],
+        ], [
+            'adjustment_date.required' => 'សូមបញ្ជាក់កាលបរិច្ឆេទកែតម្រូវ',
+            'reason.required'          => 'សូមជ្រើសរើសមូលហេតុនៃការកែតម្រូវស្តុក',
+        ]);
+
+        try {
+            DB::transaction(function () use ($request, $adjustment) {
+                $locked = StockAdjustment::where('id', $adjustment->id)->lockForUpdate()->firstOrFail();
+
+                $old = [
+                    'adjustment_date' => $locked->adjustment_date?->toDateString(),
+                    'reason'          => $locked->reason,
+                    'notes'           => $locked->notes,
+                ];
+
+                $locked->update([
+                    'adjustment_date' => $request->adjustment_date,
+                    'reason'          => $request->reason,
+                    'notes'           => $request->notes,
+                ]);
+
+                StockMovement::where('reference_type', 'StockAdjustment')
+                    ->where('reference_id', $locked->id)
+                    ->update(['movement_date' => $request->adjustment_date]);
+
+                AuditLog::log('UPDATE_ADJUST', 'StockAdjustment', $locked->id, $old, [
+                    'adjustment_number' => $locked->adjustment_number,
+                    'reason'            => $request->reason,
+                    'adjustment_date'   => $request->adjustment_date,
+                ]);
+            });
+        } catch (\Exception $e) {
+            return back()->withInput()->withErrors(['items' => $e->getMessage()]);
+        }
+
+        return redirect()->route('adjustments.show', $adjustment)
+            ->with('success', "ប័ណ្ណកែតម្រូវស្តុក «{$adjustment->adjustment_number}» ត្រូវបានកែប្រែដោយជោគជ័យ!");
+    }
+
+    public function destroy(StockAdjustment $adjustment)
+    {
+        $number = $adjustment->adjustment_number;
+
+        try {
+            DB::transaction(function () use ($adjustment) {
+                $locked = StockAdjustment::where('id', $adjustment->id)->lockForUpdate()->firstOrFail();
+                $items = $locked->items()->get();
+
+                if ($locked->status === 'approved') {
+                    foreach ($items as $item) {
+                        $diff = (int) $item->difference_quantity;
+
+                        if ($diff === 0) {
+                            continue;
+                        }
+
+                        $medicine = Medicine::find($item->medicine_id);
+                        $batch = MedicineBatch::where('id', $item->batch_id)->lockForUpdate()->first();
+
+                        if (!$medicine || !$batch) {
+                            continue;
+                        }
+
+                        $previousStock = $medicine->total_stock;
+
+                        $batch->remaining_quantity = max(0, (int) $batch->remaining_quantity - $diff);
+
+                        if ($batch->remaining_quantity === 0) {
+                            $batch->status = 'depleted';
+                        } elseif ($batch->expiration_date <= Carbon::today()) {
+                            $batch->status = 'expired';
+                        } else {
+                            $batch->status = 'active';
+                        }
+
+                        $batch->save();
+
+                        StockMovement::create([
+                            'medicine_id'      => $medicine->id,
+                            'batch_id'         => $batch->id,
+                            'warehouse_id'     => $batch->warehouse_id,
+                            'type'             => $diff > 0 ? 'ADJUSTMENT_OUT' : 'ADJUSTMENT_IN',
+                            'reference_type'   => 'StockAdjustmentDelete',
+                            'reference_id'     => $locked->id,
+                            'reference_number' => $locked->adjustment_number,
+                            'quantity'         => -$diff,
+                            'previous_stock'   => $previousStock,
+                            'current_stock'    => $medicine->fresh()->total_stock,
+                            'user_id'          => auth()->id(),
+                            'movement_date'    => Carbon::today()->toDateString(),
+                            'notes'            => "លុបប័ណ្ណកែតម្រូវស្តុក និងបង្វិលស្តុកត្រឡប់វិញ [{$locked->adjustment_number}]",
+                        ]);
+                    }
+                }
+
+                StockMovement::where('reference_type', 'StockAdjustment')
+                    ->where('reference_id', $locked->id)
+                    ->delete();
+
+                $locked->items()->delete();
+
+                AuditLog::log('DELETE_ADJUST', 'StockAdjustment', null, [
+                    'adjustment_number' => $locked->adjustment_number,
+                    'adjustment_date'   => $locked->adjustment_date?->toDateString(),
+                    'reason'            => $locked->reason,
+                    'status'            => $locked->status,
+                    'items_count'       => $items->count(),
+                ]);
+
+                $locked->delete();
+            });
+        } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('adjustments.index')
+            ->with('success', "ប័ណ្ណកែតម្រូវស្តុក «{$number}» ត្រូវបានលុប និងបង្វិលស្តុកត្រឡប់វិញដោយជោគជ័យ!");
+    }
+
     public function show(StockAdjustment $adjustment)
     {
         $adjustment->load(['adjuster', 'authorizer', 'items.medicine', 'items.batch']);

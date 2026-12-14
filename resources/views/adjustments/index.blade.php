@@ -126,7 +126,13 @@
                                 {{ $adj->authorizer->name ?? ($adj->adjuster->name ?? '-') }}
                             </td>
                             <td class="py-3.5 px-4 text-right">
-                                <x-row-actions :view="route('adjustments.show', $adj)" view-title="មើលប័ណ្ណ" />
+                                <x-row-actions
+                                    :view="route('adjustments.show', $adj)"
+                                    view-title="មើលប័ណ្ណ"
+                                    :edit="route('adjustments.edit', $adj)"
+                                    :delete="route('adjustments.destroy', $adj)"
+                                    confirm="តើអ្នកប្រាកដថាចង់លុបប័ណ្ណកែតម្រូវស្តុកនេះទេ? ស្តុកនឹងត្រូវបង្វិលត្រឡប់វិញ។"
+                                />
                             </td>
                         </tr>
                         @empty

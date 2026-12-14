@@ -78,7 +78,12 @@
                                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border {{ $tr->status_badge['class'] }}">{{ $tr->status_badge['text'] }}</span>
                             </td>
                             <td class="py-3.5 px-4 text-right">
-                                <x-row-actions :view="route('transfers.show', $tr)" />
+                                <x-row-actions
+                                    :view="route('transfers.show', $tr)"
+                                    :edit="$tr->status !== 'completed' ? route('transfers.edit', $tr) : null"
+                                    :delete="route('transfers.destroy', $tr)"
+                                    confirm="តើអ្នកប្រាកដថាចង់លុបប័ណ្ណផ្ទេរនេះទេ? ស្តុកនឹងត្រូវបង្វិលត្រឡប់វិញ។"
+                                />
                             </td>
                         </tr>
                         @empty

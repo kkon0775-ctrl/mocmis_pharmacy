@@ -169,7 +169,13 @@
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4 text-right">
-                                    <x-row-actions :view="route('issuings.show', $iss)" view-title="មើលប័ណ្ណ" />
+                                    <x-row-actions
+                                        :view="route('issuings.show', $iss)"
+                                        view-title="មើលប័ណ្ណ"
+                                        :edit="$iss->status !== 'cancelled' ? route('issuings.edit', $iss) : null"
+                                        :delete="$iss->status !== 'cancelled' ? route('issuings.destroy', $iss) : null"
+                                        confirm="តើអ្នកប្រាកដថាចង់លុបប័ណ្ណបញ្ចេញថ្នាំនេះទេ? ស្តុកនឹងត្រូវសងត្រឡប់វិញ។"
+                                    />
                                 </td>
                             </tr>
                         @empty

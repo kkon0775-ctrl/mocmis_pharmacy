@@ -300,6 +300,34 @@ class MedicineRequestController extends Controller
         return back()->with('success', 'កំណត់ត្រាការអនុញ្ញាតពីប្រធានមន្ទីរសុខាភិបាលខេត្ត (PHD) ត្រូវបានរក្សាទុក!');
     }
 
+    public function destroy(MedicineRequest $medicineRequest)
+    {
+        $number = $medicineRequest->request_number;
+
+        try {
+            DB::transaction(function () use ($medicineRequest) {
+                $locked = MedicineRequest::where('id', $medicineRequest->id)->lockForUpdate()->firstOrFail();
+                $itemsCount = $locked->items()->count();
+
+                $locked->items()->delete();
+
+                AuditLog::log('DELETE', 'MedicineRequests', null, [
+                    'request_number' => $locked->request_number,
+                    'request_type'   => $locked->request_type,
+                    'status'         => $locked->status,
+                    'items_count'    => $itemsCount,
+                ]);
+
+                $locked->delete();
+            });
+        } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('requests.index')
+            ->with('success', "ប័ណ្ណសំណើថ្នាំ «{$number}» ត្រូវបានលុបចេញដោយជោគជ័យ!");
+    }
+
     public function show(Request $request, MedicineRequest $medicineRequest)
     {
         $medicineRequest->load(['warehouse', 'requester', 'approver', 'items.medicine.category']);

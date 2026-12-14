@@ -329,6 +329,140 @@ class StockIssuingController extends Controller
         return back()->with('success', "ប័ណ្ណបញ្ចេញ «{$issuing->issuing_number}» ត្រូវបានបោះបង់ និងសងស្តុកត្រឡប់វិញដោយជោគជ័យ!");
     }
 
+    public function edit(StockIssuing $issuing)
+    {
+        if ($issuing->status === 'cancelled') {
+            return redirect()->route('issuings.show', $issuing)
+                ->with('error', 'មិនអាចកែប្រែប័ណ្ណបញ្ចេញដែលបានបោះបង់រួចហើយទេ!');
+        }
+
+        $issuing->load('items.medicine', 'items.batch');
+        $departments = $this->hospitalDepartments();
+
+        return view('issuings.edit', compact('issuing', 'departments'));
+    }
+
+    public function update(Request $request, StockIssuing $issuing)
+    {
+        if ($issuing->status === 'cancelled') {
+            return back()->with('error', 'មិនអាចកែប្រែប័ណ្ណបញ្ចេញដែលបានបោះបង់រួចហើយទេ!');
+        }
+
+        $request->validate([
+            'receiving_department' => ['required', 'string', 'max:255'],
+            'issuing_date'         => ['required', 'date'],
+            'purpose'              => ['nullable', 'string', 'max:255'],
+            'notes'                => ['nullable', 'string'],
+        ], [
+            'receiving_department.required' => 'សូមបញ្ជាក់ផ្នែក ឬអគារទទួលថ្នាំ',
+            'issuing_date.required'         => 'សូមបញ្ជាក់កាលបរិច្ឆេទបញ្ចេញថ្នាំ',
+        ]);
+
+        try {
+            DB::transaction(function () use ($request, $issuing) {
+                $locked = StockIssuing::where('id', $issuing->id)->lockForUpdate()->firstOrFail();
+
+                $old = [
+                    'receiving_department' => $locked->receiving_department,
+                    'issuing_date'         => $locked->issuing_date?->toDateString(),
+                    'purpose'              => $locked->purpose,
+                    'notes'                => $locked->notes,
+                ];
+
+                $locked->update([
+                    'receiving_department' => $request->receiving_department,
+                    'issuing_date'         => $request->issuing_date,
+                    'purpose'              => $request->purpose,
+                    'notes'                => $request->notes,
+                ]);
+
+                StockMovement::where('reference_type', 'StockIssuing')
+                    ->where('reference_id', $locked->id)
+                    ->update(['movement_date' => $request->issuing_date]);
+
+                AuditLog::log('UPDATE_ISSUE', 'StockIssuing', $locked->id, $old, [
+                    'issuing_number'       => $locked->issuing_number,
+                    'receiving_department' => $locked->receiving_department,
+                    'issuing_date'         => $request->issuing_date,
+                ]);
+            });
+        } catch (\Exception $e) {
+            return back()->withInput()->withErrors(['stock_error' => $e->getMessage()]);
+        }
+
+        return redirect()->route('issuings.show', $issuing)
+            ->with('success', "ប័ណ្ណបញ្ចេញ «{$issuing->issuing_number}» ត្រូវបានកែប្រែដោយជោគជ័យ!");
+    }
+
+    public function destroy(StockIssuing $issuing)
+    {
+        $number = $issuing->issuing_number;
+
+        try {
+            DB::transaction(function () use ($issuing) {
+                $locked = StockIssuing::where('id', $issuing->id)->lockForUpdate()->firstOrFail();
+                $items = $locked->items()->get();
+                $totalQuantity = (int) $items->sum('quantity');
+
+                if ($locked->status !== 'cancelled' && $locked->approval_status === 'approved') {
+                    foreach ($items as $item) {
+                        $medicine = Medicine::find($item->medicine_id);
+                        $batch = MedicineBatch::where('id', $item->batch_id)->lockForUpdate()->first();
+
+                        if (!$medicine || !$batch) {
+                            continue;
+                        }
+
+                        $previousStock = $medicine->total_stock;
+
+                        $batch->remaining_quantity += $item->quantity;
+                        if ($batch->remaining_quantity > 0 && $batch->expiration_date > Carbon::today()) {
+                            $batch->status = 'active';
+                        }
+                        $batch->save();
+
+                        StockMovement::create([
+                            'medicine_id'      => $medicine->id,
+                            'batch_id'         => $batch->id,
+                            'warehouse_id'     => $batch->warehouse_id,
+                            'type'             => 'ADJUSTMENT_IN',
+                            'reference_type'   => 'StockIssuingDelete',
+                            'reference_id'     => $locked->id,
+                            'reference_number' => $locked->issuing_number,
+                            'quantity'         => $item->quantity,
+                            'previous_stock'   => $previousStock,
+                            'current_stock'    => $medicine->fresh()->total_stock,
+                            'user_id'          => auth()->id(),
+                            'movement_date'    => Carbon::today()->toDateString(),
+                            'notes'            => "លុបប័ណ្ណបញ្ចេញថ្នាំ និងប្រគល់ស្តុកត្រឡប់វិញ [{$locked->issuing_number}]",
+                        ]);
+                    }
+                }
+
+                StockMovement::where('reference_type', 'StockIssuing')
+                    ->where('reference_id', $locked->id)
+                    ->delete();
+
+                $locked->items()->delete();
+
+                AuditLog::log('DELETE_ISSUE', 'StockIssuing', null, [
+                    'issuing_number'       => $locked->issuing_number,
+                    'receiving_department' => $locked->receiving_department,
+                    'issuing_date'         => $locked->issuing_date?->toDateString(),
+                    'items_count'          => $items->count(),
+                    'total_quantity'       => $totalQuantity,
+                ]);
+
+                $locked->delete();
+            });
+        } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('issuings.index')
+            ->with('success', "ប័ណ្ណបញ្ចេញ «{$number}» ត្រូវបានលុប និងសងស្តុកត្រឡប់វិញដោយជោគជ័យ!");
+    }
+
     public function show(StockIssuing $issuing)
     {
         $issuing->load(['warehouse', 'issuer', 'approver', 'canceller', 'items.medicine.category', 'items.batch']);

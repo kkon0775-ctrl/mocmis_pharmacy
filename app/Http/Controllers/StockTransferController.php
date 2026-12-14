@@ -182,6 +182,175 @@ class StockTransferController extends Controller
             ->with('success', "ប័ណ្ណផ្ទេរថ្នាំ «{$transfer->transfer_number}» ត្រូវបានបង្កើតដោយជោគជ័យ!");
     }
 
+    public function edit(StockTransfer $transfer)
+    {
+        if ($transfer->status === 'completed') {
+            return redirect()->route('transfers.show', $transfer)
+                ->with('error', 'ប័ណ្ណផ្ទេរដែលបានបញ្ចប់រួចហើយ មិនអាចកែប្រែបានទេ (ស្តុកបានផ្លាស់ទីរួចហើយ)!');
+        }
+
+        $transfer->load('items.medicine', 'sourceWarehouse', 'destinationWarehouse');
+
+        return view('transfers.edit', compact('transfer'));
+    }
+
+    public function update(Request $request, StockTransfer $transfer)
+    {
+        $request->validate([
+            'transfer_date'   => ['required', 'date'],
+            'transfer_reason' => ['nullable', 'in:shortage_replenishment,stagnant_transfer,other'],
+            'notes'           => ['nullable', 'string'],
+        ], [
+            'transfer_date.required' => 'សូមបញ្ជាក់កាលបរិច្ឆេទផ្ទេរ',
+        ]);
+
+        if ($transfer->status === 'completed') {
+            return redirect()->route('transfers.show', $transfer)
+                ->with('error', 'ប័ណ្ណផ្ទេរដែលបានបញ្ចប់រួចហើយ មិនអាចកែប្រែបានទេ!');
+        }
+
+        try {
+            DB::transaction(function () use ($request, $transfer) {
+                $locked = StockTransfer::where('id', $transfer->id)->lockForUpdate()->firstOrFail();
+
+                $old = [
+                    'transfer_date'   => $locked->transfer_date?->toDateString(),
+                    'transfer_reason' => $locked->transfer_reason,
+                    'notes'           => $locked->notes,
+                ];
+
+                $locked->update([
+                    'transfer_date'   => $request->transfer_date,
+                    'transfer_reason' => $request->transfer_reason ?: null,
+                    'notes'           => $request->notes,
+                ]);
+
+                StockMovement::where('reference_type', 'StockTransfer')
+                    ->where('reference_id', $locked->id)
+                    ->update(['movement_date' => $request->transfer_date]);
+
+                AuditLog::log('UPDATE', 'StockTransfers', $locked->id, $old, [
+                    'transfer_number' => $locked->transfer_number,
+                    'transfer_date'   => $request->transfer_date,
+                ]);
+            });
+        } catch (\Exception $e) {
+            return back()->withInput()->withErrors(['transfer_error' => $e->getMessage()]);
+        }
+
+        return redirect()->route('transfers.show', $transfer)
+            ->with('success', "ប័ណ្ណផ្ទេរ «{$transfer->transfer_number}» ត្រូវបានកែប្រែដោយជោគជ័យ!");
+    }
+
+    public function destroy(StockTransfer $transfer)
+    {
+        $number = $transfer->transfer_number;
+
+        try {
+            DB::transaction(function () use ($transfer) {
+                $locked = StockTransfer::where('id', $transfer->id)->lockForUpdate()->firstOrFail();
+                $items = $locked->items()->get();
+
+                foreach ($items as $item) {
+                    $movedQty = (int) $item->transferred_quantity;
+
+                    if ($movedQty <= 0 || !$item->source_batch_id || !$item->destination_batch_id) {
+                        continue;
+                    }
+
+                    $medicine = Medicine::find($item->medicine_id);
+                    if (!$medicine) {
+                        continue;
+                    }
+
+                    $sourceBatch = MedicineBatch::where('id', $item->source_batch_id)->lockForUpdate()->first();
+                    $destBatch = MedicineBatch::where('id', $item->destination_batch_id)->lockForUpdate()->first();
+
+                    $previousStock = $medicine->total_stock;
+
+                    if ($destBatch) {
+                        $destBatch->remaining_quantity = max(0, (int) $destBatch->remaining_quantity - $movedQty);
+                        $destBatch->received_quantity = max(0, (int) $destBatch->received_quantity - $movedQty);
+
+                        if ($destBatch->remaining_quantity === 0) {
+                            $destBatch->status = 'depleted';
+                        } elseif ($destBatch->expiration_date <= Carbon::today()) {
+                            $destBatch->status = 'expired';
+                        } else {
+                            $destBatch->status = 'active';
+                        }
+
+                        $destBatch->save();
+
+                        StockMovement::create([
+                            'medicine_id'      => $medicine->id,
+                            'batch_id'         => $destBatch->id,
+                            'warehouse_id'     => $locked->destination_warehouse_id,
+                            'type'             => 'TRANSFER_OUT',
+                            'reference_type'   => 'StockTransferDelete',
+                            'reference_id'     => $locked->id,
+                            'reference_number' => $locked->transfer_number,
+                            'quantity'         => -$movedQty,
+                            'previous_stock'   => $previousStock,
+                            'current_stock'    => $medicine->fresh()->total_stock,
+                            'user_id'          => auth()->id(),
+                            'movement_date'    => Carbon::today()->toDateString(),
+                            'notes'            => "លុបប័ណ្ណផ្ទេរ និងដកស្តុកចេញពីឃ្លាំងគោលដៅ [{$locked->transfer_number}]",
+                        ]);
+                    }
+
+                    if ($sourceBatch) {
+                        $afterOut = $medicine->fresh()->total_stock;
+
+                        $sourceBatch->remaining_quantity = (int) $sourceBatch->remaining_quantity + $movedQty;
+                        if ($sourceBatch->remaining_quantity > 0 && $sourceBatch->expiration_date > Carbon::today()) {
+                            $sourceBatch->status = 'active';
+                        }
+                        $sourceBatch->save();
+
+                        StockMovement::create([
+                            'medicine_id'      => $medicine->id,
+                            'batch_id'         => $sourceBatch->id,
+                            'warehouse_id'     => $locked->source_warehouse_id,
+                            'type'             => 'TRANSFER_IN',
+                            'reference_type'   => 'StockTransferDelete',
+                            'reference_id'     => $locked->id,
+                            'reference_number' => $locked->transfer_number,
+                            'quantity'         => $movedQty,
+                            'previous_stock'   => $afterOut,
+                            'current_stock'    => $medicine->fresh()->total_stock,
+                            'user_id'          => auth()->id(),
+                            'movement_date'    => Carbon::today()->toDateString(),
+                            'notes'            => "លុបប័ណ្ណផ្ទេរ និងប្រគល់ស្តុកត្រឡប់ទៅឃ្លាំងប្រភព [{$locked->transfer_number}]",
+                        ]);
+                    }
+                }
+
+                StockMovement::where('reference_type', 'StockTransfer')
+                    ->where('reference_id', $locked->id)
+                    ->delete();
+
+                StockTransferApproval::where('stock_transfer_id', $locked->id)->delete();
+                $locked->items()->delete();
+
+                AuditLog::log('DELETE', 'StockTransfers', null, [
+                    'transfer_number' => $locked->transfer_number,
+                    'transfer_date'   => $locked->transfer_date?->toDateString(),
+                    'status'          => $locked->status,
+                    'source_warehouse' => $locked->source_warehouse_id,
+                    'dest_warehouse'  => $locked->destination_warehouse_id,
+                ]);
+
+                $locked->delete();
+            });
+        } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('transfers.index')
+            ->with('success', "ប័ណ្ណផ្ទេរ «{$number}» ត្រូវបានលុប និងបង្វិលស្តុកត្រឡប់វិញដោយជោគជ័យ!");
+    }
+
     public function show(StockTransfer $transfer)
     {
         $transfer->load([

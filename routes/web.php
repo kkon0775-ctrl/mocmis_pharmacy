@@ -83,7 +83,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
     // 4. ឃ្លាំងឱសថ (Warehouses: Main & Sub-warehouses)
     Route::middleware('permission:warehouses.manage')->group(function () {
         Route::patch('/warehouses/{warehouse}/toggle-active', [WarehouseController::class, 'toggleActive'])->name('warehouses.toggle-active');
-        Route::resource('warehouses', WarehouseController::class)->except(['show', 'destroy']);
+        Route::resource('warehouses', WarehouseController::class)->except(['show']);
     });
 
     // 5. ទទួលឱសថចូល (Stock Receiving + Configurable Verification)
@@ -102,7 +102,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
 
     // 6. បញ្ចេញឱសថ (Stock Issuing + Configurable Authorization)
     Route::middleware('permission:stock.issue')->group(function () {
-        Route::resource('issuings', StockIssuingController::class)->only(['index', 'create', 'store', 'show']);
+        Route::resource('issuings', StockIssuingController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
     });
     Route::post('/issuings/{issuing}/approve', [StockIssuingController::class, 'approve'])
         ->middleware('permission:issuings.approve')
@@ -121,6 +121,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         Route::get('/requests/{medicineRequest}/edit', [MedicineRequestController::class, 'edit'])->name('requests.edit');
         Route::put('/requests/{medicineRequest}', [MedicineRequestController::class, 'update'])->name('requests.update');
         Route::post('/requests/{medicineRequest}/submit', [MedicineRequestController::class, 'submit'])->name('requests.submit');
+        Route::delete('/requests/{medicineRequest}', [MedicineRequestController::class, 'destroy'])->name('requests.destroy');
     });
     Route::middleware('permission:requests.manage|requests.approve')->group(function () {
         Route::get('/requests', [MedicineRequestController::class, 'index'])->name('requests.index');
@@ -137,6 +138,9 @@ Route::middleware(['auth', 'active_user'])->group(function () {
     Route::middleware('permission:transfers.manage')->group(function () {
         Route::get('/transfers/create', [StockTransferController::class, 'create'])->name('transfers.create');
         Route::post('/transfers', [StockTransferController::class, 'store'])->name('transfers.store');
+        Route::get('/transfers/{transfer}/edit', [StockTransferController::class, 'edit'])->name('transfers.edit');
+        Route::put('/transfers/{transfer}', [StockTransferController::class, 'update'])->name('transfers.update');
+        Route::delete('/transfers/{transfer}', [StockTransferController::class, 'destroy'])->name('transfers.destroy');
     });
     Route::middleware('permission:transfers.manage|transfers.approve')->group(function () {
         Route::get('/transfers', [StockTransferController::class, 'index'])->name('transfers.index');
@@ -172,7 +176,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
 
     // 13. កែតម្រូវស្តុក (Stock Adjustment + Configurable Approval)
     Route::middleware('permission:stock.adjust')->group(function () {
-        Route::resource('adjustments', StockAdjustmentController::class)->only(['index', 'create', 'store', 'show']);
+        Route::resource('adjustments', StockAdjustmentController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
     });
     Route::middleware('permission:adjustments.approve')->group(function () {
         Route::post('/adjustments/{adjustment}/approve', [StockAdjustmentController::class, 'approve'])->name('adjustments.approve');
@@ -195,6 +199,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');
         Route::get('/roles/{role}/edit', [RoleController::class, 'edit'])->name('roles.edit');
         Route::put('/roles/{role}', [RoleController::class, 'update'])->name('roles.update');
+        Route::delete('/roles/{role}', [RoleController::class, 'destroy'])->name('roles.destroy');
     });
 
     // 17. របាយការណ៍ និងស្ថិតិ (Reports and Statistics)
