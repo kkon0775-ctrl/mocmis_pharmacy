@@ -79,6 +79,26 @@
                         </select>
                     </div>
 
+                    <!-- Department Assignment (Admin approves one department) -->
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('ផ្នែកទទួលបន្ទុក (Department)') }}
+                        </label>
+                        <select name="department_id"
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none @error('department_id') border-rose-500 @enderror">
+                            <option value="">{{ __('គ្មានផ្នែក (No department)') }}</option>
+                            @foreach($departments as $dept)
+                            <option value="{{ $dept->id }}" {{ (string) old('department_id') === (string) $dept->id ? 'selected' : '' }}>
+                                {{ $dept->name }}
+                            </option>
+                            @endforeach
+                        </select>
+                        <p class="text-[10px] text-slate-500 mt-1">{{ __('Selecting a department approves access to it immediately.') }}</p>
+                        @error('department_id')
+                        <p class="text-xs text-rose-500 mt-1 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
+
                     <!-- Password -->
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">

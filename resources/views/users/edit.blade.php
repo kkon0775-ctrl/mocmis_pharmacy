@@ -18,6 +18,43 @@
     </x-slot>
 
     <div class="max-w-4xl mx-auto space-y-6">
+        <!-- Department Access (Admin assigns and approves exactly one department) -->
+        <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-6 sm:p-8">
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <svg class="w-4 h-4 text-cyan-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                <span>{{ __('ផ្នែកទទួលបន្ទុក (Department Access)') }}</span>
+            </h3>
+            <form action="{{ route('users.department.update', $user) }}" method="POST" class="flex flex-col sm:flex-row sm:items-end gap-4">
+                @csrf
+                @method('PATCH')
+                <div class="flex-1">
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">{{ __('ផ្នែក (Department)') }}</label>
+                    <select name="department_id" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                        <option value="">{{ __('គ្មានផ្នែក (No department)') }}</option>
+                        @foreach($departments as $dept)
+                        <option value="{{ $dept->id }}" {{ (string) old('department_id', $user->department_id) === (string) $dept->id ? 'selected' : '' }}>
+                            {{ $dept->name }}
+                        </option>
+                        @endforeach
+                    </select>
+                </div>
+                <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 pb-2.5">
+                    <input type="checkbox" name="department_approved" value="1" {{ $user->department_approved_at ? 'checked' : '' }} class="w-4 h-4 rounded text-cyan-600 border-slate-300 dark:border-slate-600">
+                    <span>{{ __('អនុម័តការចូលប្រើផ្នែក (Approve)') }}</span>
+                </label>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-cyan-600/20 active:scale-95 transition-all">
+                    {{ __('ធ្វើបច្ចុប្បន្នភាពផ្នែក') }}
+                </button>
+            </form>
+            <p class="text-[10px] text-slate-500 mt-2">
+                @if($user->department_id)
+                    {{ __('ស្ថានភាព') }}: {{ $user->department_approved_at ? __('អនុម័តរួច (Approved)') : __('រង់ចាំការអនុម័ត (Pending)') }}
+                @else
+                    {{ __('មិនទាន់មានផ្នែក (No approved department)') }}
+                @endif
+            </p>
+        </div>
+
         <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-6 sm:p-8">
             <form action="{{ route('users.update', $user) }}" method="POST" class="space-y-6">
                 @csrf

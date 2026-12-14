@@ -19,6 +19,9 @@ class User extends Authenticatable
         'password',
         'profile_photo',
         'is_active',
+        'department_id',
+        'department_approved_at',
+        'department_approved_by',
     ];
 
     protected $hidden = [
@@ -32,7 +35,54 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'department_approved_at' => 'datetime',
         ];
+    }
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class, 'department_id');
+    }
+
+    public function departmentApprover()
+    {
+        return $this->belongsTo(User::class, 'department_approved_by');
+    }
+
+    public function hasApprovedDepartment(): bool
+    {
+        if ($this->department_id === null || $this->department_approved_at === null) {
+            return false;
+        }
+
+        $department = $this->relationLoaded('department') ? $this->department : $this->department()->first();
+
+        return $department !== null && (bool) $department->is_active;
+    }
+
+    /**
+     * Admin and authorized super admin roles bypass the department lock.
+     */
+    public function hasFullDepartmentAccess(): bool
+    {
+        $this->loadMissing('roles');
+
+        return $this->isAdmin() || $this->roles->contains('name', 'super_admin');
+    }
+
+    public function canAccessDepartment(Department|int|null $department): bool
+    {
+        $departmentId = $department instanceof Department ? $department->getKey() : $department;
+
+        if ($departmentId === null) {
+            return false;
+        }
+
+        if ($this->hasFullDepartmentAccess()) {
+            return true;
+        }
+
+        return $this->hasApprovedDepartment() && (int) $this->department_id === (int) $departmentId;
     }
 
     public function roles()

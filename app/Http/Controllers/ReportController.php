@@ -38,6 +38,20 @@ class ReportController extends Controller
         $warehouseId = $request->input('warehouse_id');
         $department = $request->input('department');
         $search = trim((string) $request->input('search', ''));
+
+        // Department lock: never trust a department from the browser request.
+        $user = $request->user();
+        if ($user && !$user->hasFullDepartmentAccess()) {
+            if (is_string($department) && $department !== '') {
+                $ownDepartment = $user->hasApprovedDepartment() ? $user->department?->name : null;
+
+                if ($ownDepartment === null || $department !== $ownDepartment) {
+                    abort(403, 'You do not have permission to access this department.');
+                }
+            } elseif ($reportType === 'issuing' && $user->hasApprovedDepartment()) {
+                $department = $user->department?->name;
+            }
+        }
         $perPage = 50;
 
         $isCsv = $request->input('export') === 'csv';

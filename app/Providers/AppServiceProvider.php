@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Department;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
@@ -23,6 +27,26 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Blade::component('layouts.app', 'app-layout');
+
+        View::composer('layouts.sidebar', function ($view): void {
+            $user = Auth::user();
+
+            if (!$user || !Schema::hasTable('departments')) {
+                $view->with([
+                    'sidebarDepartments' => collect(),
+                    'sidebarDepartmentId' => null,
+                    'sidebarAllDepartments' => false,
+                ]);
+
+                return;
+            }
+
+            $view->with([
+                'sidebarDepartments' => Department::active()->orderBy('name')->get(),
+                'sidebarDepartmentId' => $user->hasApprovedDepartment() ? (int) $user->department_id : null,
+                'sidebarAllDepartments' => $user->hasFullDepartmentAccess(),
+            ]);
+        });
 
         Password::defaults(function () {
             $rule = Password::min(10)
