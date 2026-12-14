@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 
@@ -23,8 +24,20 @@ class RegisteredUserController extends Controller
     public function create()
     {
         return view('auth.register', [
-            'departments' => Department::active()->orderBy('name')->get(['id', 'code', 'name', 'name_km']),
+            'departments' => $this->availableDepartments(),
         ]);
+    }
+
+    /**
+     * Active departments, or an empty list when the table is not migrated yet.
+     */
+    private function availableDepartments()
+    {
+        if (!Schema::hasTable('departments')) {
+            return collect();
+        }
+
+        return Department::active()->orderBy('name')->get(['id', 'code', 'name', 'name_km']);
     }
 
     /**
@@ -32,12 +45,16 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request)
     {
+        $departmentsAvailable = $this->availableDepartments()->isNotEmpty();
+
         $request->validate([
             'name'                  => ['required', 'string', 'max:255'],
             'username'              => ['required', 'string', 'max:50', 'alpha_dash', 'unique:' . User::class],
             'email'                 => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'phone_number'          => ['nullable', 'string', 'max:30'],
-            'department_id'         => ['required', 'integer', Rule::exists('departments', 'id')->where('is_active', true)],
+            'department_id'         => $departmentsAvailable
+                ? ['required', 'integer', Rule::exists('departments', 'id')->where('is_active', true)]
+                : ['nullable'],
             'password'              => ['required', 'confirmed', Rules\Password::defaults()],
         ], [
             'name.required'         => 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នក',
@@ -58,7 +75,7 @@ class RegisteredUserController extends Controller
                 'username'     => strtolower(trim($request->username)),
                 'email'        => strtolower(trim($request->email)),
                 'phone_number' => $request->phone_number,
-                'department_id' => $request->department_id,
+                'department_id' => $request->department_id ?: null,
                 'password'     => Hash::make($request->password),
                 'is_active'    => false,
             ]);
