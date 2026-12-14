@@ -78,7 +78,7 @@
                                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border {{ $tr->status_badge['class'] }}">{{ $tr->status_badge['text'] }}</span>
                             </td>
                             <td class="py-3.5 px-4 text-right">
-                                <a href="{{ route('transfers.show', $tr) }}" class="px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 text-[11px] font-bold hover:bg-purple-100">មើលលម្អិត</a>
+                                <x-row-actions :view="route('transfers.show', $tr)" />
                             </td>
                         </tr>
                         @empty

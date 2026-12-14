@@ -126,9 +126,7 @@
                                 {{ $adj->authorizer->name ?? ($adj->adjuster->name ?? '-') }}
                             </td>
                             <td class="py-3.5 px-4 text-right">
-                                <a href="{{ route('adjustments.show', $adj) }}" class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 hover:bg-amber-100 text-xs font-bold transition-all">
-                                    {{ __('មើលប័ណ្ណ') }}
-                                </a>
+                                <x-row-actions :view="route('adjustments.show', $adj)" view-title="មើលប័ណ្ណ" />
                             </td>
                         </tr>
                         @empty

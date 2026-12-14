@@ -91,7 +91,10 @@
                             </td>
                             <td class="py-3.5 px-4 text-slate-600 dark:text-slate-400">{{ $req->requester?->name ?? '-' }}</td>
                             <td class="py-3.5 px-4 text-right">
-                                <a href="{{ route('requests.show', $req) }}" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 text-[11px] font-bold hover:bg-indigo-100">មើលលម្អិត</a>
+                                <x-row-actions
+                                    :view="route('requests.show', $req)"
+                                    :edit="$req->status === 'draft' ? route('requests.edit', $req) : null"
+                                />
                             </td>
                         </tr>
                         @empty

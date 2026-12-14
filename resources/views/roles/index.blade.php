@@ -96,11 +96,13 @@
                             កំណត់តាមម៉ូឌុលការងារ
                         @endif
                     </span>
+                    @if(auth()->user()?->isAdmin())
                     <a href="{{ route('roles.edit', $role) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 hover:bg-purple-100 text-xs font-bold transition-all">
                         <x-icon name="pencil" class="w-3.5 h-3.5" />
                         <span>កែប្រែសិទ្ធិ</span>
                         <span>→</span>
                     </a>
+                    @endif
                 </div>
             </div>
             @endforeach
