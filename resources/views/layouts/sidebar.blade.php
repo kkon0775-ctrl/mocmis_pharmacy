@@ -158,9 +158,9 @@ html.dark .nav-curved-active::after {
             </span>
         </a>
 
-        {{-- Departments: ONE unified list. Only the approved department unlocks
-             and shows its child modules. Every other department stays visible
-             but locked: no link, no expansion. --}}
+        {{-- Departments: the original list, every row in order. Only the
+             approved department unlocks and shows its child modules. Every
+             other department stays visible but locked: no link, no expansion. --}}
         @php
             $sidebarDepartments = $sidebarDepartments ?? collect();
             $sidebarDepartmentId = $sidebarDepartmentId ?? null;
@@ -227,22 +227,6 @@ html.dark .nav-curved-active::after {
             @endif
         @endforeach
 
-        {{-- When the approved department repeats a module name, its row is not
-             drawn. Its modules stay here, once, under the section header. --}}
-        @if(!empty($sidebarModules) && !$sidebarDepartments->contains('id', $sidebarModuleDepartmentId))
-            @foreach($sidebarModules as $module)
-            <a href="{{ $module['url'] }}"
-               data-department-module="{{ $module['slug'] }}"
-               class="flex items-center gap-2.5 pl-8 pr-3 py-1.5 rounded-l-full text-[11px] font-semibold transition-all {{ $module['active'] ? 'text-blue-300 bg-slate-800/60' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}"
-               :class="{ 'lg:hidden': sidebarCollapsed }"
-               title="{{ app()->getLocale() === 'en' ? $module['en'] : $module['km'] }}">
-                <x-icon :name="$module['icon']" class="w-3.5 h-3.5 shrink-0" />
-                <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
-                    {{ app()->getLocale() === 'en' ? $module['en'] : $module['km'] }}
-                </span>
-            </a>
-            @endforeach
-        @endif
         @endif
 
         {{-- Department reports: the approved department only --}}
@@ -265,12 +249,27 @@ html.dark .nav-curved-active::after {
         </a>
         @endif
 
+        {{-- Administration: keep the original section, but draw it only when the
+             user holds one of the admin permissions. --}}
+        @php
+            $adminUser = auth()->user();
+            $showAdministration = $adminUser && (
+                $adminUser->hasPermission('users.manage')
+                || $adminUser->hasPermission('roles.manage')
+                || $adminUser->hasPermission('settings.manage')
+                || $adminUser->hasPermission('audit_logs.view')
+                || ($adminUser->hasPermission('reports.view') && $adminUser->hasFullDepartmentAccess())
+            );
+        @endphp
+
+        @if($showAdministration)
         <!-- Section Header: Administration -->
         <div class="px-3 pt-3 pb-1" :class="{ 'lg:hidden': sidebarCollapsed }">
             <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                 {{ app()->getLocale() === 'en' ? 'Administration' : 'រដ្ឋបាល' }}
             </span>
         </div>
+        @endif
 
         @if(auth()->user()?->hasPermission('users.manage'))
         <!-- 12. គ្រប់គ្រងអ្នកប្រើប្រាស់ (User Management) -->

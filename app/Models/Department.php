@@ -67,29 +67,6 @@ class Department extends Model
     ];
 
     /**
-     * True when a department name repeats a module label. Those departments are
-     * the same menu as a module, so the sidebar shows only the module once.
-     */
-    public static function duplicatesModuleName(?string $name): bool
-    {
-        $candidate = mb_strtolower(trim((string) $name));
-
-        if ($candidate === '') {
-            return false;
-        }
-
-        foreach (self::MODULES as $module) {
-            foreach ([$module['km'], $module['en']] as $label) {
-                if (mb_strtolower(trim($label)) === $candidate) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * Modules of a department that the user may open.
      *
      * @return array<int, array{slug: string, km: string, en: string, description: string, url: string, active: bool, icon: string}>

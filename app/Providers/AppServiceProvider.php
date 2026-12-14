@@ -56,11 +56,9 @@ class AppServiceProvider extends ServiceProvider
 
             $departments = Department::active()->orderBy('id')->get();
 
-            // A department whose name is the same as a module label is the same
-            // menu entry. Drop that duplicate row and keep the module only.
-            $sidebarDepartments = $departments
-                ->reject(fn (Department $department): bool => Department::duplicatesModuleName($department->name))
-                ->values();
+            // The original sidebar lists every department in order. No row is
+            // filtered out; the lock only changes how a row is drawn.
+            $sidebarDepartments = $departments;
 
             $allDepartments = $user->hasFullDepartmentAccess();
             $assignedId = $user->hasApprovedDepartment() ? (int) $user->department_id : null;
@@ -68,6 +66,7 @@ class AppServiceProvider extends ServiceProvider
             // Child modules belong to one department only: the approved one, or the
             // first department for an admin with full access. This keeps one menu
             // group and never renders a second global module list.
+            // The modules stay in the sidebar file; only their parent is chosen here.
             $moduleDepartment = $assignedId
                 ? $departments->firstWhere('id', $assignedId)
                 : ($allDepartments ? $departments->first() : null);

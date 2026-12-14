@@ -137,17 +137,47 @@ class DepartmentLockTest extends TestCase
         $this->assertStringNotContainsString('href="' . route('departments.show', $ipd) . '"', $html);
     }
 
-    public function test_department_that_repeats_a_module_name_is_shown_once_as_the_module(): void
+    public function test_every_original_department_stays_in_the_sidebar_and_only_one_unlocks(): void
     {
-        $duplicate = Department::where('code', 'DEP-RECEIVE')->firstOrFail();
-        $user = $this->employeeWithDepartment($duplicate, ['reports.view', 'stock.receive']);
+        Department::ensureReady();
+
+        $assigned = Department::where('code', 'DEP-RECEIVE')->firstOrFail();
+        $user = $this->employeeWithDepartment($assigned, ['reports.view', 'stock.receive']);
 
         $html = $this->actingAs($user)->get(route('profile.show'))->assertOk()->getContent();
 
-        $this->assertStringNotContainsString('data-department-unlocked="' . $duplicate->id . '"', $html);
-        $this->assertStringNotContainsString('data-department-locked="' . $duplicate->id . '"', $html);
-        $this->assertSame(1, substr_count($html, 'href="' . route('receivings.index') . '"'));
+        // The original list stays complete: every active department has a row.
+        foreach (Department::active()->orderBy('id')->get() as $department) {
+            $this->assertMatchesRegularExpression(
+                '/data-department-(?:unlocked|locked)="' . $department->id . '"/',
+                $html,
+                'Department ' . $department->name . ' must stay in the sidebar.'
+            );
+        }
+
+        // Only the approved department unlocks, and it is the only unlocked row.
+        $this->assertStringContainsString('data-department-unlocked="' . $assigned->id . '"', $html);
+        $this->assertSame(1, substr_count($html, 'data-department-unlocked='));
+
+        // Its module appears once, under the department, not in a second group.
         $this->assertStringContainsString('data-department-module="receivings"', $html);
+        $this->assertSame(1, substr_count($html, 'data-department-module="receivings"'));
+        $this->assertSame(1, substr_count($html, 'href="' . route('receivings.index') . '"'));
+    }
+
+    public function test_administration_section_shows_only_with_admin_permissions(): void
+    {
+        [$opd] = $this->departments();
+        $employee = $this->employeeWithDepartment($opd, ['reports.view']);
+
+        $employeeHtml = $this->actingAs($employee)->get(route('profile.show'))->assertOk()->getContent();
+        $this->assertDoesNotMatchRegularExpression('/(Administration|រដ្ឋបាល)/u', $employeeHtml);
+        $this->assertStringNotContainsString(route('users.index'), $employeeHtml);
+        $this->assertStringNotContainsString(route('settings.index'), $employeeHtml);
+
+        $adminHtml = $this->actingAs($this->adminUser())->get(route('profile.show'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/(Administration|រដ្ឋបាល)/u', $adminHtml);
+        $this->assertStringContainsString(route('users.index'), $adminHtml);
     }
 
     public function test_only_the_assigned_department_report_menu_is_shown(): void
