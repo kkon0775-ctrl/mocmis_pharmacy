@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Role;
 use App\Models\AuditLog;
+use App\Models\Department;
 use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -44,7 +45,9 @@ class UserController extends Controller
     public function create()
     {
         $roles = Role::all();
-        return view('users.create', compact('roles'));
+        $departments = Department::active()->orderBy('name')->get();
+
+        return view('users.create', compact('roles', 'departments'));
     }
 
     public function store(Request $request)
@@ -58,6 +61,7 @@ class UserController extends Controller
             'role_ids'     => ['required', 'array', 'min:1'],
             'role_ids.*'   => ['exists:roles,id'],
             'is_active'    => ['boolean'],
+            'department_id' => ['nullable', 'exists:departments,id'],
         ], [
             'name.required'     => 'សូមបញ្ចូលឈ្មោះពេញ',
             'username.required' => 'សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (Username)',
@@ -75,6 +79,9 @@ class UserController extends Controller
                 'phone_number' => $request->phone_number,
                 'password'     => Hash::make($request->password),
                 'is_active'    => $request->boolean('is_active', true),
+                'department_id' => $request->input('department_id') ?: null,
+                'department_approved_at' => $request->filled('department_id') ? now() : null,
+                'department_approved_by' => $request->filled('department_id') ? auth()->id() : null,
             ]);
 
             $user->roles()->sync($request->role_ids);
@@ -100,7 +107,39 @@ class UserController extends Controller
     public function edit(User $user)
     {
         $roles = Role::all();
-        return view('users.edit', compact('user', 'roles'));
+        $departments = Department::active()->orderBy('name')->get();
+
+        return view('users.edit', compact('user', 'roles', 'departments'));
+    }
+
+    /**
+     * Admin assigns and approves exactly one department per employee.
+     * Access changes take effect on the employee's next request.
+     */
+    public function updateDepartment(Request $request, User $user)
+    {
+        $request->validate([
+            'department_id' => ['nullable', 'exists:departments,id'],
+            'department_approved' => ['nullable', 'boolean'],
+        ]);
+
+        $departmentId = $request->input('department_id') ?: null;
+        $approved = $departmentId !== null && $request->boolean('department_approved', true);
+
+        $oldDepartmentId = $user->department_id;
+
+        $user->update([
+            'department_id' => $departmentId,
+            'department_approved_at' => $approved ? now() : null,
+            'department_approved_by' => $approved ? auth()->id() : null,
+        ]);
+
+        AuditLog::log('UPDATE_DEPARTMENT', 'Users', $user->id, ['department_id' => $oldDepartmentId], [
+            'department_id' => $user->department_id,
+            'approved' => $approved,
+        ]);
+
+        return back()->with('success', "ផ្នែកទទួលបន្ទុករបស់ «{$user->name}» ត្រូវបានធ្វើបច្ចុប្បន្នភាពដោយជោគជ័យ!");
     }
 
     public function update(Request $request, User $user)

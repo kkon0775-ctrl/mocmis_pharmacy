@@ -158,6 +158,71 @@ html.dark .nav-curved-active::after {
             </span>
         </a>
 
+        {{-- Department Lock: all departments stay visible, only the approved department is unlocked --}}
+        @php
+            $sidebarDepartments = $sidebarDepartments ?? collect();
+            $sidebarDepartmentId = $sidebarDepartmentId ?? null;
+            $sidebarAllDepartments = $sidebarAllDepartments ?? false;
+        @endphp
+        @if($sidebarDepartments->isNotEmpty())
+        <div class="px-3 pt-3 pb-1" :class="{ 'lg:hidden': sidebarCollapsed }">
+            <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                {{ app()->getLocale() === 'en' ? 'Departments' : 'ផ្នែកទទួលបន្ទុក' }}
+            </span>
+        </div>
+
+        @foreach($sidebarDepartments as $department)
+            @php
+                $currentDepartment = request()->route('department');
+                $currentDepartmentId = $currentDepartment instanceof \App\Models\Department ? $currentDepartment->id : $currentDepartment;
+                $departmentIsCurrent = (string) $currentDepartmentId === (string) $department->id && request()->routeIs('departments.*');
+                $departmentUnlocked = $sidebarAllDepartments || $sidebarDepartmentId === (int) $department->id;
+            @endphp
+
+            @if($departmentUnlocked)
+            <a href="{{ route('departments.show', $department) }}"
+               data-department-unlocked="{{ $department->id }}"
+               style="--nav-accent: #22d3ee; --nav-hover-bg: rgba(6, 182, 212, 0.2);"
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold transition-all group {{ $departmentIsCurrent ? 'nav-curved-active' : 'text-slate-300 hover:text-white hover:bg-slate-800/60' }}"
+               title="{{ $department->name }}">
+                <x-icon name="building" class="w-5 h-5 shrink-0 {{ $departmentIsCurrent ? 'text-blue-600' : 'text-slate-400 group-hover:text-cyan-400' }}" />
+                <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                    {{ $department->name }}
+                </span>
+            </a>
+
+                @if($sidebarDepartmentId === (int) $department->id)
+                <a href="{{ route('departments.show', $department) }}#modules"
+                   class="flex items-center gap-3 pl-11 pr-3 py-1.5 rounded-l-full text-[11px] font-semibold text-slate-400 hover:text-white hover:bg-slate-800/60 transition-all"
+                   :class="{ 'lg:hidden': sidebarCollapsed }">
+                    <span class="truncate">{{ app()->getLocale() === 'en' ? 'Modules' : 'ម៉ូឌុលផ្នែក' }}</span>
+                </a>
+                    @if(auth()->user()?->hasPermission('reports.view'))
+                    <a href="{{ route('departments.reports', $department) }}"
+                       data-department-reports="{{ $department->id }}"
+                       class="flex items-center gap-3 pl-11 pr-3 py-1.5 rounded-l-full text-[11px] font-semibold text-slate-400 hover:text-white hover:bg-slate-800/60 transition-all"
+                       :class="{ 'lg:hidden': sidebarCollapsed }">
+                        <span class="truncate">{{ app()->getLocale() === 'en' ? 'Department Reports' : 'របាយការណ៍ផ្នែក' }}</span>
+                    </a>
+                    @endif
+                @endif
+            @else
+            <div data-department-locked="{{ $department->id }}"
+                 aria-disabled="true"
+                 title="You do not have permission to access this department."
+                 class="flex items-center gap-3 px-3.5 py-2.5 rounded-l-full text-xs font-semibold text-slate-500/80 opacity-70 cursor-not-allowed select-none">
+                <svg class="w-5 h-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                </svg>
+                <span class="truncate" :class="{ 'lg:hidden': sidebarCollapsed }">
+                    {{ $department->name }}
+                </span>
+                <span class="sr-only">You do not have permission to access this department.</span>
+            </div>
+            @endif
+        @endforeach
+        @endif
+
         @if(auth()->user()?->hasPermission('medicines.view') || auth()->user()?->hasPermission('batches.manage'))
         <!-- Section Header: Medicine & Inventory -->
         <div class="px-3 pt-3 pb-1" :class="{ 'lg:hidden': sidebarCollapsed }">

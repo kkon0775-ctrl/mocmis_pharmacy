@@ -33,7 +33,7 @@
 </head>
 
 <body class="bg-slate-50 dark:bg-slate-950 font-sans antialiased text-slate-800 dark:text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white relative overflow-x-hidden transition-colors duration-200"
-      x-data="{ showPass: false, showConfirm: false }">
+      x-data="{ showPass: false, showConfirm: false, dept: '{{ old('department_id') }}' }">
 
     <!-- Ambient Subtle Background Glows -->
     <div class="fixed top-0 left-0 w-120 h-120 bg-blue-500/10 dark:bg-blue-500/15 rounded-full blur-[140px] pointer-events-none"></div>
@@ -148,6 +148,41 @@
                         placeholder="012 345 678"
                         class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
                     >
+                </div>
+
+                <!-- Department (single choice) -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('ផ្នែក (Department)') }} <span class="text-rose-500">*</span>
+                    </label>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                        {{ __('សូមជ្រើសរើសផ្នែកតែមួយប៉ុណ្ណោះ') }}
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        @forelse (($departments ?? []) as $department)
+                            <label
+                                class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                                :class="dept == '{{ $department->id }}' ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40' : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80'"
+                            >
+                                <input
+                                    type="checkbox"
+                                    name="department_id"
+                                    value="{{ $department->id }}"
+                                    class="w-4 h-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/30"
+                                    :checked="dept == '{{ $department->id }}'"
+                                    @change="dept = $event.target.checked ? '{{ $department->id }}' : ''"
+                                >
+                                <span>{{ $department->name }}</span>
+                            </label>
+                        @empty
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                {{ __('មិនទាន់មានផ្នែកក្នុងប្រព័ន្ធទេ សូមទាក់ទងអ្នកគ្រប់គ្រង') }}
+                            </p>
+                        @endforelse
+                    </div>
+                    @error('department_id')
+                        <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <!-- Password & Confirm Grid -->

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ExpirationController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LanguageController;
@@ -50,6 +51,15 @@ Route::get('/', function () {
 Route::middleware(['auth', 'active_user'])->group(function () {
     // 1. Dashboard (ផ្ទាំងព័ត៌មាន)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // 1.1 Department Lock (ផ្នែកទទួលបន្ទុក)
+    Route::middleware('department.access')->group(function () {
+        Route::get('/departments/{department}', [DepartmentController::class, 'show'])->name('departments.show');
+        Route::middleware('permission:reports.view')->group(function () {
+            Route::get('/departments/{department}/reports', [DepartmentController::class, 'reports'])->name('departments.reports');
+            Route::get('/departments/{department}/reports/export', [DepartmentController::class, 'export'])->name('departments.reports.export');
+        });
+    });
 
     // 2. គ្រប់គ្រងឱសថ (Medicine Management)
     Route::middleware('permission:medicines.create')->group(function () {
@@ -190,6 +200,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
 
     // 15. គ្រប់គ្រងអ្នកប្រើប្រាស់ (User Management)
     Route::middleware('permission:users.manage')->group(function () {
+        Route::patch('/users/{user}/department', [UserController::class, 'updateDepartment'])->name('users.department.update');
         Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
         Route::resource('users', UserController::class)->except(['show']);
     });
