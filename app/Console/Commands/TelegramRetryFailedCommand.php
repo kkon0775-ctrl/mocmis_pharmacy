@@ -8,11 +8,11 @@ use Illuminate\Console\Command;
 class TelegramRetryFailedCommand extends Command
 {
     protected $signature = 'telegram:retry-failed
-        {--limit=20 : Maximum number of failed alerts to retry}
+        {--limit=20 : Maximum number of alerts to retry}
         {--max-attempts=3 : Do not retry an alert that reached this many attempts}
         {--days=7 : Only retry alerts that failed in this many days}';
 
-    protected $description = 'Resend Telegram alerts that failed earlier';
+    protected $description = 'Resend Telegram alerts that failed or stayed stuck in sending';
 
     public function handle(TelegramNotificationService $notifications): int
     {
@@ -23,7 +23,7 @@ class TelegramRetryFailedCommand extends Command
         );
 
         if ($result['attempted'] === 0) {
-            $this->info('No failed Telegram alerts to retry.');
+            $this->info('No failed or stuck Telegram alerts to retry.');
 
             return self::SUCCESS;
         }

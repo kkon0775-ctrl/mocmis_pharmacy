@@ -91,7 +91,7 @@ php artisan telegram:retry-failed
 
 The expiry command checks exact 30-, 15-, 7-, 3-, and 1-day intervals plus already-expired batches. Report commands cover the previous completed month or year. Re-running them is safe because notification idempotency keys are stored in the database.
 
-`telegram:test-alert` sends one test message. `telegram:health` lists failed sends from the last 24 hours (`--hours=`) and sends one alert to the chat when it finds problems; it sends nothing when delivery is clean. `telegram:retry-failed` resends failed alerts with the stored message text, up to three attempts per alert (`--max-attempts=`, `--limit=`, `--days=`).
+`telegram:test-alert` sends one test message. `telegram:health` lists failed sends from the last 24 hours (`--hours=`) and sends one alert to the chat when it finds problems; it sends nothing when delivery is clean. `telegram:retry-failed` resends failed alerts, and alerts stuck in `sending` longer than the 5-minute claim lease, using the stored message text, up to three attempts per alert (`--max-attempts=`, `--limit=`, `--days=`).
 
 ### Scheduling
 

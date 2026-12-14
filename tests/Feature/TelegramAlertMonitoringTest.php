@@ -125,6 +125,59 @@ class TelegramAlertMonitoringTest extends TestCase
         ]);
     }
 
+    public function test_retry_command_resends_rows_stuck_in_sending_past_the_lease(): void
+    {
+        $this->fakeTelegram();
+
+        TelegramNotificationLog::create([
+            'notification_type' => 'stock_out',
+            'idempotency_key' => 'stock_out:99:stuck',
+            'message' => 'Stuck alert text',
+            'status' => 'sending',
+            'claim_token' => 'test-claim-token',
+            'claimed_at' => now()->subMinutes(30),
+            'attempt_count' => 1,
+        ]);
+
+        $this->artisan('telegram:retry-failed')->assertSuccessful();
+
+        Http::assertSent(fn (ClientRequest $request): bool =>
+            $request['text'] === 'Stuck alert text'
+        );
+        $this->assertDatabaseHas('telegram_notification_logs', [
+            'idempotency_key' => 'stock_out:99:stuck',
+            'status' => 'sent',
+            'attempt_count' => 2,
+            'claim_token' => null,
+        ]);
+    }
+
+    public function test_retry_command_leaves_rows_still_inside_the_lease(): void
+    {
+        $this->fakeTelegram();
+
+        TelegramNotificationLog::create([
+            'notification_type' => 'stock_out',
+            'idempotency_key' => 'stock_out:98:fresh',
+            'message' => 'Fresh claim text',
+            'status' => 'sending',
+            'claim_token' => 'test-claim-token',
+            'claimed_at' => now()->subSeconds(30),
+            'attempt_count' => 1,
+        ]);
+
+        $this->artisan('telegram:retry-failed')
+            ->expectsOutputToContain('No failed or stuck Telegram alerts to retry.')
+            ->assertSuccessful();
+
+        Http::assertNothingSent();
+        $this->assertDatabaseHas('telegram_notification_logs', [
+            'idempotency_key' => 'stock_out:98:fresh',
+            'status' => 'sending',
+            'attempt_count' => 1,
+        ]);
+    }
+
     public function test_retry_command_fails_when_telegram_still_rejects_the_message(): void
     {
         config([

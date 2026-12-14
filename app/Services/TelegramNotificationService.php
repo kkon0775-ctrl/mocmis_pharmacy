@@ -800,17 +800,27 @@ class TelegramNotificationService
     }
 
     /**
-     * Resend alerts that failed earlier, using the stored message text.
+     * Resend alerts that failed earlier or stayed in sending past the claim
+     * lease, using the stored message text.
      *
      * @return array{attempted: int, sent: int, failed: int}
      */
     public function retryFailedAlerts(int $limit = 20, int $maxAttempts = 3, int $days = 7): array
     {
+        $leaseCutoff = now()->subSeconds(self::CLAIM_LEASE_SECONDS);
+
         $rows = TelegramNotificationLog::query()
-            ->where('status', 'failed')
             ->whereNotNull('message')
             ->where('attempt_count', '<', max(1, $maxAttempts))
             ->where('updated_at', '>=', now()->subDays(max(1, $days)))
+            ->where(function ($query) use ($leaseCutoff): void {
+                $query->where('status', 'failed')
+                    ->orWhere(function ($stuck) use ($leaseCutoff): void {
+                        $stuck->where('status', 'sending')
+                            ->whereNotNull('claimed_at')
+                            ->where('claimed_at', '<=', $leaseCutoff);
+                    });
+            })
             ->orderBy('id')
             ->limit(max(1, $limit))
             ->get();
