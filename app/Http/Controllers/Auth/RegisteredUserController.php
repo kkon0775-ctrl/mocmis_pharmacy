@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Department;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\TelegramNotificationService;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 
 class RegisteredUserController extends Controller
@@ -20,7 +22,9 @@ class RegisteredUserController extends Controller
      */
     public function create()
     {
-        return view('auth.register');
+        return view('auth.register', [
+            'departments' => Department::active()->orderBy('name')->get(['id', 'code', 'name', 'name_km']),
+        ]);
     }
 
     /**
@@ -33,6 +37,7 @@ class RegisteredUserController extends Controller
             'username'              => ['required', 'string', 'max:50', 'alpha_dash', 'unique:' . User::class],
             'email'                 => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'phone_number'          => ['nullable', 'string', 'max:30'],
+            'department_id'         => ['required', 'integer', Rule::exists('departments', 'id')->where('is_active', true)],
             'password'              => ['required', 'confirmed', Rules\Password::defaults()],
         ], [
             'name.required'         => 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នក',
@@ -41,6 +46,8 @@ class RegisteredUserController extends Controller
             'username.alpha_dash'   => 'ឈ្មោះអ្នកប្រើប្រាស់អាចផ្ទុកតែអក្សរ លេខ និងសញ្ញាដក ឬគូសក្រោមប៉ុណ្ណោះ',
             'email.required'        => 'សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែល',
             'email.unique'          => 'អ៊ីមែលនេះត្រូវបានប្រើប្រាស់រួចហើយ',
+            'department_id.required' => 'សូមជ្រើសរើសផ្នែករបស់អ្នក',
+            'department_id.exists'   => 'ផ្នែកដែលបានជ្រើសរើសមិនមានក្នុងប្រព័ន្ធទេ',
             'password.required'     => 'សូមបញ្ចូលពាក្យសម្ងាត់',
             'password.confirmed'    => 'ការបញ្ជាក់ពាក្យសម្ងាត់មិនត្រូវគ្នាឡើយ',
         ]);
@@ -51,6 +58,7 @@ class RegisteredUserController extends Controller
                 'username'     => strtolower(trim($request->username)),
                 'email'        => strtolower(trim($request->email)),
                 'phone_number' => $request->phone_number,
+                'department_id' => $request->department_id,
                 'password'     => Hash::make($request->password),
                 'is_active'    => false,
             ]);
@@ -66,6 +74,7 @@ class RegisteredUserController extends Controller
                 'username' => $user->username,
                 'email'    => $user->email,
                 'role'     => $defaultRole?->name ?? 'none',
+                'department_id' => $user->department_id,
                 'status'   => 'pending_activation',
             ]);
 
