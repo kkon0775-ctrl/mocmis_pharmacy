@@ -1,109 +1,4 @@
 <!-- Left Sidebar Navigation for OMCMIS -->
-<style>
-/* 1. Eliminate any scrollbar gutter completely in all browsers */
-.no-scrollbar::-webkit-scrollbar {
-    display: none !important;
-    width: 0 !important;
-    height: 0 !important;
-}
-.no-scrollbar {
-    -ms-overflow-style: none !important;
-    scrollbar-width: none !important;
-}
-
-/* 2. Carved Active Navigation Tab (Inverted Border Radius) */
-.nav-curved-active {
-    position: relative !important;
-    background-color: var(--color-canvas, #edf1f5) !important;
-    color: #2563eb !important;
-    border-radius: 9999px 0 0 9999px !important;
-    margin-right: -2px !important;
-    width: calc(100% + 2px) !important;
-    font-weight: 700 !important;
-    z-index: 30 !important;
-}
-
-.nav-curved-active svg,
-.nav-curved-active div svg {
-    color: #2563eb !important;
-}
-
-/* Top Concave Inverted Curve */
-.nav-curved-active::before {
-    content: "" !important;
-    position: absolute !important;
-    top: -20px !important;
-    right: 0 !important;
-    width: 20px !important;
-    height: 20px !important;
-    background: radial-gradient(circle at top left, transparent 19.5px, var(--color-canvas, #edf1f5) 20px) !important;
-    pointer-events: none !important;
-    z-index: 30 !important;
-}
-
-/* Bottom Concave Inverted Curve */
-.nav-curved-active::after {
-    content: "" !important;
-    position: absolute !important;
-    bottom: -20px !important;
-    right: 0 !important;
-    width: 20px !important;
-    height: 20px !important;
-    background: radial-gradient(circle at bottom left, transparent 19.5px, var(--color-canvas, #edf1f5) 20px) !important;
-    pointer-events: none !important;
-    z-index: 30 !important;
-}
-
-/* Dark Mode Inverted Curves */
-:where(.dark, .dark *) .nav-curved-active,
-html.dark .nav-curved-active {
-    background-color: #020617 !important;
-    color: #60a5fa !important;
-}
-
-:where(.dark, .dark *) .nav-curved-active svg,
-:where(.dark, .dark *) .nav-curved-active div svg,
-html.dark .nav-curved-active svg,
-html.dark .nav-curved-active div svg {
-    color: #60a5fa !important;
-}
-
-:where(.dark, .dark *) .nav-curved-active::before,
-html.dark .nav-curved-active::before {
-    background: radial-gradient(circle at top left, transparent 19.5px, #020617 20px) !important;
-}
-
-:where(.dark, .dark *) .nav-curved-active::after,
-html.dark .nav-curved-active::after {
-    background: radial-gradient(circle at bottom left, transparent 19.5px, #020617 20px) !important;
-}
-
-/* 3. Smooth Modern Hover Effect for Inactive Sidebar Menu Items */
-#sidebar-nav-scroll a:not(.nav-curved-active) {
-    position: relative;
-    cursor: pointer;
-    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
-}
-
-#sidebar-nav-scroll a:not(.nav-curved-active) svg,
-#sidebar-nav-scroll a:not(.nav-curved-active) span {
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease;
-}
-
-#sidebar-nav-scroll a:not(.nav-curved-active):hover {
-    background: linear-gradient(90deg, var(--nav-hover-bg, rgba(37, 99, 235, 0.22)) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
-    color: #ffffff !important;
-    box-shadow: inset 3px 0 0 var(--nav-accent, #3b82f6);
-}
-
-#sidebar-nav-scroll a:not(.nav-curved-active):hover svg {
-    transform: scale(1.1);
-}
-
-#sidebar-nav-scroll a:not(.nav-curved-active):hover span {
-    transform: translateX(4px);
-}
-</style>
 
 <aside
     :class="{
@@ -201,7 +96,8 @@ html.dark .nav-curved-active::after {
                     @foreach($sidebarModules as $module)
                     <a href="{{ $module['url'] }}"
                        data-department-module="{{ $module['slug'] }}"
-                       class="flex items-center gap-2.5 pl-10 pr-3 py-1.5 rounded-l-full text-[11px] font-semibold transition-all {{ $module['active'] ? 'text-blue-300 bg-slate-800/60' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}"
+                       class="flex items-center gap-2.5 pl-10 pr-3 py-1.5 rounded-l-full text-[11px] font-semibold transition-all group {{ $module['active'] ? 'nav-curved-active' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}"
+                       @if($module['active']) aria-current="page" @endif
                        :class="{ 'lg:hidden': sidebarCollapsed }"
                        title="{{ app()->getLocale() === 'en' ? $module['en'] : $module['km'] }}">
                         <x-icon :name="$module['icon']" class="w-3.5 h-3.5 shrink-0" />

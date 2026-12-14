@@ -510,6 +510,28 @@ html.dark .nav-curved-active::after {
     background: radial-gradient(circle at bottom left, transparent 19.5px, #020617 20px) !important;
 }
 
+/* Smooth hover for inactive sidebar items (was inline in sidebar.blade.php) */
+#sidebar-nav-scroll a:not(.nav-curved-active) {
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+#sidebar-nav-scroll a:not(.nav-curved-active) svg,
+#sidebar-nav-scroll a:not(.nav-curved-active) span {
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease;
+}
+#sidebar-nav-scroll a:not(.nav-curved-active):hover {
+    background: linear-gradient(90deg, var(--nav-hover-bg, rgba(37, 99, 235, 0.22)) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
+    color: #ffffff !important;
+    box-shadow: inset 3px 0 0 var(--nav-accent, #3b82f6);
+}
+#sidebar-nav-scroll a:not(.nav-curved-active):hover svg {
+    transform: scale(1.1);
+}
+#sidebar-nav-scroll a:not(.nav-curved-active):hover span {
+    transform: translateX(4px);
+}
+
 /* ========================================================
    HIGH-CONTRAST EYE-COMFORT TYPOGRAPHY (LIGHT & DARK MODE)
    ======================================================== */
