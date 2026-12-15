@@ -63,12 +63,18 @@ class DepartmentLockTest extends TestCase
         $this->get(route('departments.reports', $opd))->assertOk();
     }
 
-    public function test_unapproved_department_assignment_stays_locked(): void
+    public function test_an_assigned_department_grants_access_without_a_separate_approval_step(): void
     {
-        [$opd] = $this->departments();
+        [$opd, $ipd] = $this->departments();
         $user = $this->employeeWithDepartment($opd, ['reports.view'], approved: false);
 
-        $this->actingAs($user)->get(route('departments.show', $opd))->assertForbidden();
+        $this->actingAs($user);
+
+        // The assignment itself is the administrator decision.
+        $this->get(route('departments.show', $opd))->assertOk();
+
+        // Another department stays locked.
+        $this->get(route('departments.show', $ipd))->assertForbidden();
     }
 
     public function test_department_reports_are_scoped_and_export_is_scoped(): void

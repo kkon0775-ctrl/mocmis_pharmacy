@@ -37,6 +37,13 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    /**
+     * Cache of the permissions that the assigned department grants.
+     *
+     * @var array<int, string>|null
+     */
+    private ?array $departmentModulePermissionsCache = null;
+
     protected function casts(): array
     {
         return [
@@ -57,15 +64,58 @@ class User extends Authenticatable
         return $this->belongsTo(User::class, 'department_approved_by');
     }
 
-    public function hasApprovedDepartment(): bool
+    /**
+     * The active department assigned to the user.
+     *
+     * The assignment (users.department_id) is the source of truth. The
+     * department_approved_at column records who assigned the department and
+     * when; it is an audit value, not a second gate, because an assignment is
+     * already an administrator decision. A department that is missing or
+     * inactive gives no access.
+     */
+    public function assignedDepartment(): ?Department
     {
-        if ($this->department_id === null || $this->department_approved_at === null) {
-            return false;
+        if ($this->department_id === null) {
+            return null;
         }
 
         $department = $this->relationLoaded('department') ? $this->department : $this->department()->first();
 
-        return $department !== null && (bool) $department->is_active;
+        return ($department !== null && (bool) $department->is_active) ? $department : null;
+    }
+
+    public function hasApprovedDepartment(): bool
+    {
+        return $this->assignedDepartment() !== null;
+    }
+
+    /**
+     * Permissions that the assigned department grants by itself.
+     *
+     * A department owns one module, and the module lists the permissions it
+     * needs. A staff member gets those permissions from the department, so the
+     * role does not have to repeat them.
+     *
+     * @return array<int, string>
+     */
+    public function departmentModulePermissions(): array
+    {
+        if ($this->departmentModulePermissionsCache !== null) {
+            return $this->departmentModulePermissionsCache;
+        }
+
+        $code = $this->assignedDepartment()?->code;
+        $permissions = [];
+
+        if ($code !== null) {
+            foreach (Department::MODULES as $module) {
+                if (Department::moduleDepartmentCode($module['slug']) === $code) {
+                    $permissions = array_merge($permissions, $module['permissions']);
+                }
+            }
+        }
+
+        return $this->departmentModulePermissionsCache = array_values(array_unique($permissions));
     }
 
     /**
@@ -164,6 +214,11 @@ class User extends Authenticatable
             if ($role->permissions->contains('name', $permission)) {
                 return true;
             }
+        }
+
+        // The assigned department grants the permissions of its own module.
+        if (in_array($permission, $this->departmentModulePermissions(), true)) {
+            return true;
         }
 
         return false;

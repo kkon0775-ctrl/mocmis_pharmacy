@@ -127,6 +127,50 @@ class DepartmentDashboardTest extends TestCase
         }
     }
 
+    public function test_a_staff_member_without_an_approval_timestamp_still_sees_the_department_data(): void
+    {
+        $receive = $this->department('DEP-RECEIVE', 'ទទួលថ្នាំចូល');
+
+        // The real staff accounts hold the pharmacy role and no approval date.
+        $staff = $this->staff($receive, ['medicines.view', 'stock.issue', 'reports.view'], approved: false);
+
+        $this->receiving($staff, 'RCV-REAL-1');
+
+        $html = $this->actingAs($staff)->get(route('profile.show'))->assertOk()->getContent();
+        $this->assertStringContainsString('href="' . route('receivings.index') . '"', $html);
+
+        $this->actingAs($staff)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('RCV-REAL-1')
+            ->assertSee('data-dashboard-department="' . $receive->id . '"', false)
+            ->assertDontSee('មិនទាន់មានផ្នែកដែលបានអនុម័ត');
+    }
+
+    public function test_the_department_grants_the_permission_of_its_own_module(): void
+    {
+        $receive = $this->department('DEP-RECEIVE', 'ទទួលថ្នាំចូល');
+
+        // The role has no stock.receive permission at all.
+        $staff = $this->staff($receive, ['medicines.view']);
+
+        $this->assertTrue($staff->hasPermission('stock.receive'));
+        $this->assertFalse($staff->hasPermission('stock.issue'));
+
+        $this->actingAs($staff)->get(route('receivings.index'))->assertOk();
+        $this->actingAs($staff)->get(route('issuings.index'))->assertForbidden();
+    }
+
+    public function test_a_department_without_records_shows_a_clear_empty_state(): void
+    {
+        $adjust = $this->department('DEP-ADJUST', 'កែតម្រូវស្តុក');
+        $staff = $this->staff($adjust, ['stock.adjust']);
+
+        $this->actingAs($staff)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-dashboard-department="' . $adjust->id . '"', false)
+            ->assertSee('មិនទាន់មានការកែតម្រូវស្តុក');
+    }
+
     public function test_admin_keeps_every_menu_and_the_full_dashboard(): void
     {
         $this->department('DEP-RECEIVE', 'ទទួលថ្នាំចូល');
@@ -175,7 +219,7 @@ class DepartmentDashboardTest extends TestCase
     /**
      * @param array<int, string> $permissions
      */
-    private function staff(Department $department, array $permissions): User
+    private function staff(Department $department, array $permissions, bool $approved = true): User
     {
         $role = Role::create([
             'name' => 'dept-role-' . uniqid(),
@@ -197,8 +241,8 @@ class DepartmentDashboardTest extends TestCase
             'username' => 'dept-user-' . uniqid(),
             'is_active' => true,
             'department_id' => $department->id,
-            'department_approved_at' => Carbon::now(),
-            'department_approved_by' => 1,
+            'department_approved_at' => $approved ? Carbon::now() : null,
+            'department_approved_by' => $approved ? 1 : null,
         ]);
 
         $user->roles()->attach($role);
