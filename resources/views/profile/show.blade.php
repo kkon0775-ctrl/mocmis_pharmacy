@@ -201,7 +201,7 @@
 
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                            {{ __('រូបថត Profile (JPG, JPEG, PNG, WEBP មិនលើសពី 2 MB)') }}
+                            {{ __('រូបថត Profile (JPG, JPEG, PNG, WEBP មិនលើសពី 2 MB — រូបធំនឹងត្រូវបង្រួមដោយស្វ័យប្រវត្តិ)') }}
                         </label>
                         <div class="flex items-center gap-3">
                             <img :src="photoPreview" alt="Preview" class="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0">

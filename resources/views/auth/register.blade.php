@@ -108,7 +108,7 @@
                                 class="w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 dark:file:bg-slate-800 dark:file:text-blue-400 hover:file:bg-blue-100 cursor-pointer @error('profile_photo') text-rose-600 @enderror"
                             >
                             <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                {{ __('រូបថតត្រូវបង្ហាញយ៉ាងច្បាស់ពីមុខម្ចាស់គណនី។ គាំទ្រ JPG, JPEG, PNG, WEBP និងមិនលើសពី 2 MB។') }}
+                                {{ __('រូបថតត្រូវបង្ហាញយ៉ាងច្បាស់ពីមុខម្ចាស់គណនី។ គាំទ្រ JPG, JPEG, PNG, WEBP និងមិនលើសពី 2 MB។ រូបធំនឹងត្រូវបង្រួមដោយស្វ័យប្រវត្តិ។') }}
                             </p>
                             <p class="text-[11px] text-slate-400" x-show="photoName" x-text="photoName" x-cloak></p>
                             @error('profile_photo')

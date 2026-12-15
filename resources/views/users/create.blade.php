@@ -94,7 +94,7 @@
                     <!-- Profile Photo (optional on admin create) -->
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                            {{ __('រូបថត Profile (JPG, JPEG, PNG, WEBP មិនលើសពី 2 MB)') }}
+                            {{ __('រូបថត Profile (JPG, JPEG, PNG, WEBP មិនលើសពី 2 MB — រូបធំនឹងត្រូវបង្រួមដោយស្វ័យប្រវត្តិ)') }}
                         </label>
                         <input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp"
                                class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-violet-50 file:text-violet-700 dark:file:bg-slate-800 dark:file:text-violet-400 hover:file:bg-violet-100 cursor-pointer">
