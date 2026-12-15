@@ -42,15 +42,19 @@ class ReportController extends Controller
         // Department lock: never trust a department from the browser request.
         $user = $request->user();
         if ($user && !$user->hasFullDepartmentAccess()) {
-            if (is_string($department) && $department !== '') {
-                $ownDepartment = $user->hasApprovedDepartment() ? $user->department?->name : null;
+            $ownDepartment = $user->hasApprovedDepartment() ? $user->department : null;
 
-                if ($ownDepartment === null || $department !== $ownDepartment) {
-                    abort(403, 'You do not have permission to access this department.');
-                }
-            } elseif ($reportType === 'issuing' && $user->hasApprovedDepartment()) {
-                $department = $user->department?->name;
+            // Staff may read only issuing reports, and only for their own
+            // department. All other report types expose system-wide data.
+            if ($reportType !== 'issuing' || $ownDepartment === null) {
+                abort(403, 'You do not have permission to access these reports.');
             }
+
+            if (is_string($department) && $department !== '' && $department !== $ownDepartment->name) {
+                abort(403, 'You do not have permission to access this department.');
+            }
+
+            $department = $ownDepartment->name;
         }
         $perPage = 50;
 

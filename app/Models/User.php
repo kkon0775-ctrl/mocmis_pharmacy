@@ -11,6 +11,14 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    /**
+     * Roles that have full access to every department and every module.
+     * Admin and pharmacist are the same full-access role.
+     *
+     * @var array<int, string>
+     */
+    public const FULL_ACCESS_ROLES = ['admin', 'pharmacist', 'super_admin'];
+
     protected $fillable = [
         'name',
         'username',
@@ -61,13 +69,20 @@ class User extends Authenticatable
     }
 
     /**
-     * Admin and authorized super admin roles bypass the department lock.
+     * Admin, pharmacist and super admin roles bypass the department lock.
      */
     public function hasFullDepartmentAccess(): bool
     {
         $this->loadMissing('roles');
 
-        return $this->isAdmin() || $this->roles->contains('name', 'super_admin');
+        return $this->roles->contains(function (Role $role): bool {
+            return in_array(mb_strtolower(trim((string) $role->name)), self::FULL_ACCESS_ROLES, true);
+        });
+    }
+
+    public function isPharmacist(): bool
+    {
+        return $this->hasRole('pharmacist');
     }
 
     public function canAccessDepartment(Department|int|null $department): bool
@@ -138,7 +153,8 @@ class User extends Authenticatable
     {
         $this->loadMissing('roles');
 
-        if ($this->isAdmin()) {
+        // Full-access roles (admin, pharmacist) hold every permission.
+        if ($this->hasFullDepartmentAccess()) {
             return true;
         }
 

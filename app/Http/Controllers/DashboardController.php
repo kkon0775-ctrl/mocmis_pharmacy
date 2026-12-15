@@ -15,6 +15,7 @@ use App\Models\StockReceiving;
 use App\Models\StockReceivingItem;
 use App\Models\StockTransfer;
 use App\Models\Supplier;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -43,8 +44,12 @@ class DashboardController extends Controller
 
     private function buildDashboardPayload(?Department $department = null): array
     {
-        $departmentName = $department?->name;
         $today = Carbon::today();
+
+        // Records are linked to a department through the user who made them.
+        $departmentUserIds = $department
+            ? User::where('department_id', $department->id)->pluck('id')
+            : null;
 
         // 1. Core Statistics from real DB records
         $totalMedicines = Medicine::count();
@@ -94,11 +99,11 @@ class DashboardController extends Controller
               ->where('verification_status', 'verified');
         })->sum('quantity');
 
-        $todayIssuingQty = (int) StockIssuingItem::whereHas('issuing', function ($q) use ($today, $departmentName) {
+        $todayIssuingQty = (int) StockIssuingItem::whereHas('issuing', function ($q) use ($today, $departmentUserIds) {
             $q->whereDate('issuing_date', $today)
               ->where('status', '!=', 'cancelled')
               ->where('approval_status', 'approved')
-              ->when($departmentName, fn ($scope) => $scope->where('receiving_department', $departmentName));
+              ->when($departmentUserIds, fn ($scope) => $scope->whereIn('issued_by', $departmentUserIds));
         })->sum('quantity');
 
         $todayReceivingsCount = StockReceiving::whereDate('receiving_date', $today)
@@ -106,15 +111,18 @@ class DashboardController extends Controller
             ->count();
         $todayIssuingsCount = StockIssuing::whereDate('issuing_date', $today)
             ->where('status', '!=', 'cancelled')
-            ->when($departmentName, fn ($q) => $q->where('receiving_department', $departmentName))
+            ->when($departmentUserIds, fn ($q) => $q->whereIn('issued_by', $departmentUserIds))
             ->count();
 
         // Pending Requests & Transfers counts (real DB telemetry)
-        $pendingRequestsCount = MedicineRequest::whereIn('status', ['draft', 'submitted'])->count();
+        $pendingRequestsCount = MedicineRequest::whereIn('status', ['draft', 'submitted'])
+            ->when($departmentUserIds, fn ($q) => $q->whereIn('requested_by', $departmentUserIds))
+            ->count();
         $pendingTransfersCount = StockTransfer::whereIn('status', ['pending', 'partially_approved'])->count();
 
         // 2. Recent Activities (only load relationships rendered in dashboard.blade.php)
         $recentMovements = StockMovement::with(['medicine:id,name', 'batch:id,batch_number', 'user:id,name,profile_photo'])
+            ->when($departmentUserIds, fn ($q) => $q->whereIn('user_id', $departmentUserIds))
             ->latest('id')
             ->limit(7)
             ->get();
@@ -125,13 +133,14 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        $recentIssuings = StockIssuing::when($departmentName, fn ($q) => $q->where('receiving_department', $departmentName))
+        $recentIssuings = StockIssuing::when($departmentUserIds, fn ($q) => $q->whereIn('issued_by', $departmentUserIds))
             ->latest('issuing_date')
             ->latest('id')
             ->limit(5)
             ->get();
 
-        $recentRequests = MedicineRequest::latest('request_date')
+        $recentRequests = MedicineRequest::when($departmentUserIds, fn ($q) => $q->whereIn('requested_by', $departmentUserIds))
+            ->latest('request_date')
             ->latest('id')
             ->limit(5)
             ->get();
@@ -184,6 +193,7 @@ class DashboardController extends Controller
             ->where('stock_issuings.issuing_date', '>=', $chartStart)
             ->where('stock_issuings.status', '!=', 'cancelled')
             ->where('stock_issuings.approval_status', 'approved')
+            ->when($departmentUserIds, fn ($q) => $q->whereIn('stock_issuings.issued_by', $departmentUserIds))
             ->selectRaw("{$issMonthExpr} as ym, SUM(stock_issuing_items.quantity) as total_qty")
             ->groupByRaw($issMonthExpr)
             ->pluck('total_qty', 'ym');

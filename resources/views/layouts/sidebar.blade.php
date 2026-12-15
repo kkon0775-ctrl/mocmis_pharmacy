@@ -143,19 +143,7 @@ html.dark .nav-curved-active::after {
             $sidebarFullAccess = $sidebarUser ? $sidebarUser->hasFullDepartmentAccess() : false;
             $sidebarAssignedDepartment = ($sidebarUser && $sidebarUser->hasApprovedDepartment()) ? $sidebarUser->department : null;
             $sidebarDepartmentCode = $sidebarAssignedDepartment?->code;
-            $sidebarModuleDepartmentCodes = [
-                'receivings' => 'DEP-RECEIVE',
-                'issuings' => 'DEP-ISSUE',
-                'requests' => 'DEP-REQUEST',
-                'transfers' => 'DEP-TRANSFER',
-                'warehouses' => 'DEP-WAREHOUSE',
-                'inventory' => 'DEP-STOCK',
-                'batches' => 'DEP-BATCH',
-                'expiration' => 'DEP-EXPIRY',
-                'suppliers' => 'DEP-SUPPLIER',
-                'adjustments' => 'DEP-ADJUST',
-                'movements' => 'DEP-MOVEMENT',
-            ];
+            $sidebarModuleDepartmentCodes = \App\Models\Department::MODULE_DEPARTMENT_CODES;
             $sidebarCanSeeModule = function (string $slug) use ($sidebarFullAccess, $sidebarDepartmentCode, $sidebarModuleDepartmentCodes): bool {
                 if ($sidebarFullAccess) {
                     return true;

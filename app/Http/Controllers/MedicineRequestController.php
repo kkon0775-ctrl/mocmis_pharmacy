@@ -8,6 +8,7 @@ use App\Models\MedicineRequest;
 use App\Models\MedicineRequestItem;
 use App\Models\Setting;
 use App\Models\StockIssuingItem;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
@@ -19,6 +20,12 @@ class MedicineRequestController extends Controller
     public function index(Request $request)
     {
         $query = MedicineRequest::with(['warehouse', 'requester', 'approver', 'items.medicine']);
+
+        // Department staff see only the requests made by their department.
+        $user = $request->user();
+        if ($user && !$user->hasFullDepartmentAccess()) {
+            $query->whereIn('requested_by', $this->departmentUserIds($user));
+        }
 
         if ($request->filled('search')) {
             $search = trim($request->search);
@@ -172,6 +179,8 @@ class MedicineRequestController extends Controller
 
     public function edit(MedicineRequest $medicineRequest)
     {
+        $this->authorizeRequestAccess($medicineRequest);
+
         if ($medicineRequest->status !== 'draft') {
             return redirect()->route('requests.show', $medicineRequest)
                 ->with('error', 'អាចកែប្រែបានតែសំណើដែលនៅជាសេចក្តីព្រាង (Draft) ប៉ុណ្ណោះ!');
@@ -194,6 +203,8 @@ class MedicineRequestController extends Controller
 
     public function update(Request $request, MedicineRequest $medicineRequest)
     {
+        $this->authorizeRequestAccess($medicineRequest);
+
         $request->validate([
             'request_type'              => ['required', 'in:quarterly,additional_shortage'],
             'period_label'              => ['nullable', 'string', 'max:100'],
@@ -277,6 +288,8 @@ class MedicineRequestController extends Controller
 
     public function updatePhdPermission(Request $request, MedicineRequest $medicineRequest)
     {
+        $this->authorizeRequestAccess($medicineRequest);
+
         $validated = $request->validate([
             'phd_permission_status'    => ['required', 'in:not_recorded,pending_phd,granted'],
             'phd_permission_date'      => ['nullable', 'date'],
@@ -302,6 +315,8 @@ class MedicineRequestController extends Controller
 
     public function destroy(MedicineRequest $medicineRequest)
     {
+        $this->authorizeRequestAccess($medicineRequest);
+
         $number = $medicineRequest->request_number;
 
         try {
@@ -330,6 +345,8 @@ class MedicineRequestController extends Controller
 
     public function show(Request $request, MedicineRequest $medicineRequest)
     {
+        $this->authorizeRequestAccess($medicineRequest);
+
         $medicineRequest->load(['warehouse', 'requester', 'approver', 'items.medicine.category']);
 
         if ($request->boolean('print')) {
@@ -341,6 +358,8 @@ class MedicineRequestController extends Controller
 
     public function submit(MedicineRequest $medicineRequest)
     {
+        $this->authorizeRequestAccess($medicineRequest);
+
         try {
             DB::transaction(function () use ($medicineRequest) {
                 $locked = MedicineRequest::where('id', $medicineRequest->id)->lockForUpdate()->firstOrFail();
@@ -363,6 +382,8 @@ class MedicineRequestController extends Controller
 
     public function approve(Request $request, MedicineRequest $medicineRequest)
     {
+        $this->authorizeRequestAccess($medicineRequest);
+
         $validated = $request->validate([
             'approved_quantities'   => ['nullable', 'array'],
             'approved_quantities.*' => ['nullable', 'integer', 'min:0'],
@@ -406,6 +427,8 @@ class MedicineRequestController extends Controller
 
     public function reject(Request $request, MedicineRequest $medicineRequest)
     {
+        $this->authorizeRequestAccess($medicineRequest);
+
         $request->validate([
             'rejection_reason' => ['nullable', 'string', 'max:500'],
         ]);
@@ -444,6 +467,8 @@ class MedicineRequestController extends Controller
 
     public function fulfill(MedicineRequest $medicineRequest)
     {
+        $this->authorizeRequestAccess($medicineRequest);
+
         try {
             DB::transaction(function () use ($medicineRequest) {
                 $locked = MedicineRequest::where('id', $medicineRequest->id)->lockForUpdate()->firstOrFail();
@@ -462,5 +487,34 @@ class MedicineRequestController extends Controller
         DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendMedicineRequestSafely($medicineRequest));
 
         return back()->with('success', "សំណើ «{$medicineRequest->request_number}» ត្រូវបានសម្គាល់ថាបំពេញរួចរាល់!");
+    }
+
+    /**
+     * Block a staff member from a request made by another department.
+     * Full-access roles (admin, pharmacist) pass.
+     */
+    private function authorizeRequestAccess(MedicineRequest $medicineRequest): void
+    {
+        $user = auth()->user();
+
+        if (!$user || $user->hasFullDepartmentAccess()) {
+            return;
+        }
+
+        if (!$this->departmentUserIds($user)->contains($medicineRequest->requested_by)) {
+            abort(403, 'You do not have permission to access this record.');
+        }
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    private function departmentUserIds(User $user)
+    {
+        if (!$user->hasApprovedDepartment()) {
+            return collect();
+        }
+
+        return User::where('department_id', $user->department_id)->pluck('id');
     }
 }

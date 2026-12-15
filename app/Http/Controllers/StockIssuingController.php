@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Models\StockIssuing;
 use App\Models\StockIssuingItem;
 use App\Models\StockMovement;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\TelegramNotificationService;
 use Carbon\Carbon;
@@ -22,6 +23,12 @@ class StockIssuingController extends Controller
     public function index(Request $request)
     {
         $query = StockIssuing::with(['warehouse', 'issuer', 'approver', 'items.medicine.category', 'items.batch']);
+
+        // Department staff see only the issuing records made by their department.
+        $user = $request->user();
+        if ($user && !$user->hasFullDepartmentAccess()) {
+            $query->whereIn('issued_by', $this->departmentUserIds($user));
+        }
 
         if ($request->filled('search')) {
             $search = trim($request->search);
@@ -195,6 +202,8 @@ class StockIssuingController extends Controller
 
     public function approve(Request $request, StockIssuing $issuing)
     {
+        $this->authorizeIssuingAccess($issuing);
+
         $request->validate([
             'approval_notes' => ['nullable', 'string', 'max:500'],
         ]);
@@ -239,6 +248,8 @@ class StockIssuingController extends Controller
 
     public function reject(Request $request, StockIssuing $issuing)
     {
+        $this->authorizeIssuingAccess($issuing);
+
         $request->validate([
             'approval_notes' => ['nullable', 'string', 'max:500'],
         ]);
@@ -272,6 +283,8 @@ class StockIssuingController extends Controller
 
     public function cancel(Request $request, StockIssuing $issuing)
     {
+        $this->authorizeIssuingAccess($issuing);
+
         try {
             DB::transaction(function () use ($issuing) {
                 $locked = StockIssuing::where('id', $issuing->id)->lockForUpdate()->firstOrFail();
@@ -331,6 +344,8 @@ class StockIssuingController extends Controller
 
     public function edit(StockIssuing $issuing)
     {
+        $this->authorizeIssuingAccess($issuing);
+
         if ($issuing->status === 'cancelled') {
             return redirect()->route('issuings.show', $issuing)
                 ->with('error', 'មិនអាចកែប្រែប័ណ្ណបញ្ចេញដែលបានបោះបង់រួចហើយទេ!');
@@ -344,6 +359,8 @@ class StockIssuingController extends Controller
 
     public function update(Request $request, StockIssuing $issuing)
     {
+        $this->authorizeIssuingAccess($issuing);
+
         if ($issuing->status === 'cancelled') {
             return back()->with('error', 'មិនអាចកែប្រែប័ណ្ណបញ្ចេញដែលបានបោះបង់រួចហើយទេ!');
         }
@@ -396,6 +413,8 @@ class StockIssuingController extends Controller
 
     public function destroy(StockIssuing $issuing)
     {
+        $this->authorizeIssuingAccess($issuing);
+
         $number = $issuing->issuing_number;
 
         try {
@@ -465,8 +484,39 @@ class StockIssuingController extends Controller
 
     public function show(StockIssuing $issuing)
     {
+        $this->authorizeIssuingAccess($issuing);
+
         $issuing->load(['warehouse', 'issuer', 'approver', 'canceller', 'items.medicine.category', 'items.batch']);
         return view('issuings.show', compact('issuing'));
+    }
+
+    /**
+     * Block a staff member from a record made by another department.
+     * Full-access roles (admin, pharmacist) pass.
+     */
+    private function authorizeIssuingAccess(StockIssuing $issuing): void
+    {
+        $user = auth()->user();
+
+        if (!$user || $user->hasFullDepartmentAccess()) {
+            return;
+        }
+
+        if (!$this->departmentUserIds($user)->contains($issuing->issued_by)) {
+            abort(403, 'You do not have permission to access this record.');
+        }
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    private function departmentUserIds(User $user)
+    {
+        if (!$user->hasApprovedDepartment()) {
+            return collect();
+        }
+
+        return User::where('department_id', $user->department_id)->pluck('id');
     }
 
     private function validateRequestedStock(array $items, ?int $warehouseId): void

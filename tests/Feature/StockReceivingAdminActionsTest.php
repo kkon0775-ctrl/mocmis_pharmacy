@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Medicine;
 use App\Models\MedicineBatch;
 use App\Models\MedicineCategory;
+use App\Models\Department;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\StockReceiving;
@@ -240,6 +241,18 @@ class StockReceivingAdminActionsTest extends TestCase
         ]);
         $permission = Permission::where('name', 'stock.receive')->firstOrFail();
         $role->permissions()->sync([$permission->id]);
+
+        // A staff member needs an approved department to open a module.
+        $department = Department::firstOrCreate(
+            ['code' => 'DEP-RECEIVE'],
+            ['name' => 'ទទួលថ្នាំចូល', 'name_km' => 'ទទួលថ្នាំចូល', 'is_active' => true]
+        );
+        $user->update([
+            'department_id' => $department->id,
+            'department_approved_at' => now(),
+            'department_approved_by' => $user->id,
+        ]);
+
         $user->roles()->attach($role);
         $this->actingAs($user);
 

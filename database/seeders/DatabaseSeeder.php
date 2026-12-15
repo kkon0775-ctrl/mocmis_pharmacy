@@ -6,6 +6,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Models\Role;
+use App\Models\Department;
 use App\Models\Permission;
 use App\Models\MedicineCategory;
 use App\Models\Medicine;
@@ -39,6 +40,12 @@ class DatabaseSeeder extends Seeder
                 'display_name' => 'System Administrator',
                 'display_name_km' => 'អ្នកគ្រប់គ្រងប្រព័ន្ធ',
                 'description' => 'Full control over system, settings, users, and warehouse operations'
+            ],
+            [
+                'name' => 'pharmacist',
+                'display_name' => 'Pharmacist (Full Access)',
+                'display_name_km' => 'ឱសថការី',
+                'description' => 'Same full access as the administrator: all departments, modules, reports, and user management'
             ],
             [
                 'name' => 'manager',
@@ -112,6 +119,9 @@ class DatabaseSeeder extends Seeder
         // Admin has all permissions
         $roles['admin']->permissions()->sync($allPermissionIds);
 
+        // Pharmacist is the same full-access role as admin
+        $roles['pharmacist']->permissions()->sync($allPermissionIds);
+
         // Manager permissions
         $managerPerms = Permission::whereIn('name', [
             'medicines.view', 'medicines.create', 'medicines.edit',
@@ -154,6 +164,16 @@ class DatabaseSeeder extends Seeder
         ]);
         $adminUser->roles()->attach($roles['admin']->id);
 
+        $pharmacistUser = User::create([
+            'name' => 'Pharmacist OMCMIS',
+            'username' => 'pharmacist',
+            'email' => 'pharmacist@omcmis.gov.kh',
+            'phone_number' => '012345679',
+            'password' => Hash::make('Password@123'),
+            'is_active' => true,
+        ]);
+        $pharmacistUser->roles()->attach($roles['pharmacist']->id);
+
         $managerUser = User::create([
             'name' => 'Pharmacy Manager',
             'username' => 'manager',
@@ -164,6 +184,16 @@ class DatabaseSeeder extends Seeder
         ]);
         $managerUser->roles()->attach($roles['manager']->id);
 
+        // A staff member needs an approved department to open its modules.
+        $managerDepartment = Department::where('code', 'DEP-WAREHOUSE')->first();
+        if ($managerDepartment) {
+            $managerUser->update([
+                'department_id' => $managerDepartment->id,
+                'department_approved_at' => now(),
+                'department_approved_by' => $adminUser->id,
+            ]);
+        }
+
         $warehouseUser = User::create([
             'name' => 'Warehouse Staff',
             'username' => 'warehouse',
@@ -173,6 +203,15 @@ class DatabaseSeeder extends Seeder
             'is_active' => true,
         ]);
         $warehouseUser->roles()->attach($roles['warehouse']->id);
+
+        $warehouseDepartment = Department::where('code', 'DEP-RECEIVE')->first();
+        if ($warehouseDepartment) {
+            $warehouseUser->update([
+                'department_id' => $warehouseDepartment->id,
+                'department_approved_at' => now(),
+                'department_approved_by' => $adminUser->id,
+            ]);
+        }
 
         // 4. System Settings
         $settings = [

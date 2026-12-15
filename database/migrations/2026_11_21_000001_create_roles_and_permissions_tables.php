@@ -45,6 +45,7 @@ return new class extends Migration
 
         $roles = [
             ['name' => 'admin', 'display_name' => 'System Administrator', 'display_name_km' => 'អ្នកគ្រប់គ្រងប្រព័ន្ធ', 'description' => 'Full control over the system and warehouse operations'],
+            ['name' => 'pharmacist', 'display_name' => 'Pharmacist (Full Access)', 'display_name_km' => 'ឱសថការី', 'description' => 'Same full access as the system administrator'],
             ['name' => 'manager', 'display_name' => 'Warehouse Head / Pharmacy Manager', 'display_name_km' => 'ប្រធានឃ្លាំងឱសថ / ប្រធានឱសថស្ថាន', 'description' => 'Oversees pharmacy warehouse operations and approvals'],
             ['name' => 'warehouse', 'display_name' => 'Warehouse Staff', 'display_name_km' => 'បុគ្គលិកឃ្លាំង', 'description' => 'Handles receiving, issuing, counting, and requests'],
             ['name' => 'pharmacy', 'display_name' => 'Pharmacy Staff', 'display_name_km' => 'បុគ្គលិកឱសថស្ថាន', 'description' => 'Requests stock, receives distributed medicines, and dispenses'],
@@ -100,6 +101,7 @@ return new class extends Migration
         ];
         $rolePermissions = [
             'admin' => array_column($permissions, 'name'),
+            'pharmacist' => array_column($permissions, 'name'),
             'manager' => $managerPermissions,
             'warehouse' => [
                 'medicines.view', 'stock.receive', 'stock.issue', 'stock.adjust',
@@ -127,7 +129,7 @@ return new class extends Migration
                 'admin' => 'admin',
                 'manager' => 'manager',
                 'warehouse' => 'warehouse',
-                'pharmacist' => 'pharmacy',
+                'pharmacist' => 'pharmacist',
                 'pharmacy' => 'pharmacy',
             ];
 

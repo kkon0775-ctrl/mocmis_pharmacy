@@ -17,6 +17,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'active_user' => \App\Http\Middleware\EnsureUserIsActive::class,
             'permission' => \App\Http\Middleware\CheckPermission::class,
             'department.access' => \App\Http\Middleware\EnsureDepartmentAccess::class,
+            'module.department' => \App\Http\Middleware\EnsureModuleDepartmentAccess::class,
         ]);
         $middleware->web(append: [
             \App\Http\Middleware\SetLocale::class,

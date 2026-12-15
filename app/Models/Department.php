@@ -67,6 +67,32 @@ class Department extends Model
     ];
 
     /**
+     * Module slug to the department code that owns it. A staff member may open
+     * a module only when the code matches the assigned department.
+     * Medicines has no code: it is a full-access catalog module.
+     *
+     * @var array<string, string>
+     */
+    public const MODULE_DEPARTMENT_CODES = [
+        'receivings' => 'DEP-RECEIVE',
+        'issuings' => 'DEP-ISSUE',
+        'requests' => 'DEP-REQUEST',
+        'transfers' => 'DEP-TRANSFER',
+        'warehouses' => 'DEP-WAREHOUSE',
+        'inventory' => 'DEP-STOCK',
+        'batches' => 'DEP-BATCH',
+        'expiration' => 'DEP-EXPIRY',
+        'suppliers' => 'DEP-SUPPLIER',
+        'adjustments' => 'DEP-ADJUST',
+        'movements' => 'DEP-MOVEMENT',
+    ];
+
+    public static function moduleDepartmentCode(string $slug): ?string
+    {
+        return self::MODULE_DEPARTMENT_CODES[$slug] ?? null;
+    }
+
+    /**
      * Modules of a department that the user may open.
      *
      * @return array<int, array{slug: string, km: string, en: string, description: string, url: string, active: bool, icon: string}>
