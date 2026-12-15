@@ -138,21 +138,34 @@
                     @enderror
                 </div>
 
-                <!-- Email -->
+                <!-- Email (fixed domain @omcmis.gov.kh) -->
                 <div>
-                    <label for="email" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label for="email_local" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
                         {{ __('អាសយដ្ឋានអ៊ីមែល (Email)') }} <span class="text-rose-500">*</span>
                     </label>
-                    <input
-                        id="email"
-                        type="email"
-                        name="email"
-                        value="{{ old('email') }}"
-                        required
-                        placeholder="name@omcmis.gov.kh"
-                        class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
-                    >
-                    @error('email')
+                    <div class="flex w-full">
+                        <input
+                            id="email_local"
+                            type="text"
+                            name="email_local"
+                            value="{{ old('email_local') }}"
+                            required
+                            maxlength="64"
+                            pattern="[a-z0-9]+([._-][a-z0-9]+)*"
+                            autocomplete="off"
+                            inputmode="email"
+                            placeholder="name"
+                            title="{{ __('ឈ្មោះអ៊ីមែល: អក្សរឡាតាំងតូច លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ') }}"
+                            class="flex-1 min-w-0 px-4 py-2.5 text-sm font-mono bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-l-xl border-r-0 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs @error('email_local') border-rose-500 @enderror"
+                        >
+                        <span class="inline-flex items-center px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-mono font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-r-xl select-none whitespace-nowrap shrink-0" aria-readonly="true">
+                            {{ '@omcmis.gov.kh' }}
+                        </span>
+                    </div>
+                    <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        {{ __('បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. name) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។') }}
+                    </p>
+                    @error('email_local')
                         <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
                     @enderror
                 </div>

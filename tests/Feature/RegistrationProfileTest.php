@@ -100,7 +100,7 @@ class RegistrationProfileTest extends TestCase
             'gender' => 'male',
             'date_of_birth' => '1995-04-12',
             'phone_number' => '012345678',
-            'email' => 'sok.chanta@example.test',
+            'email_local' => 'sok.chanta',
             'department_id' => Department::firstOrFail()->id,
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
@@ -116,16 +116,19 @@ class RegistrationProfileTest extends TestCase
         // The registration form does not ask for a username.
         $this->get(route('register'))
             ->assertOk()
-            ->assertDontSee('name="username"', false);
+            ->assertDontSee('name="username"', false)
+            ->assertSee('name="email_local"', false)
+            ->assertSee('@omcmis.gov.kh');
 
         $response = $this->post(route('register'), $this->validRegistration());
 
         $response->assertRedirect(route('login'));
         $response->assertSessionHas('info', AuthenticatedSessionController::PENDING_APPROVAL_MESSAGE);
 
-        $user = User::where('email', 'sok.chanta@example.test')->firstOrFail();
+        $user = User::where('email', 'sok.chanta@omcmis.gov.kh')->firstOrFail();
 
         $this->assertSame('Sok Chanta', $user->name);
+        $this->assertSame('sok.chanta@omcmis.gov.kh', $user->email);
         $this->assertSame('sok.chanta', $user->username);
         $this->assertSame('male', $user->gender);
         $this->assertSame('1995-04-12', $user->date_of_birth?->toDateString());
@@ -161,7 +164,7 @@ class RegistrationProfileTest extends TestCase
 
         $response->assertSessionHasErrors('profile_photo');
         $this->assertStringContainsString('រូបថត Profile', (string) session('errors')->first('profile_photo'));
-        $this->assertDatabaseMissing('users', ['email' => 'sok.chanta@example.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'sok.chanta@omcmis.gov.kh']);
         $this->assertCount(0, Storage::disk('public')->files('profile-photos'));
     }
 
@@ -185,7 +188,7 @@ class RegistrationProfileTest extends TestCase
         $this->post(route('register'), $this->validRegistration(['profile_photo' => $large]))
             ->assertSessionHasErrors('profile_photo');
 
-        $this->assertDatabaseMissing('users', ['email' => 'sok.chanta@example.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'sok.chanta@omcmis.gov.kh']);
         $this->assertCount(0, Storage::disk('public')->files('profile-photos'));
     }
 
@@ -196,17 +199,17 @@ class RegistrationProfileTest extends TestCase
         $png = UploadedFile::fake()->image('face.png', 200, 200);
         $this->post(route('register'), $this->validRegistration([
             'profile_photo' => $png,
-            'email' => 'png.user@example.test',
+            'email_local' => 'png.user',
         ]))->assertSessionHasNoErrors();
 
         $webp = UploadedFile::fake()->image('face.webp', 200, 200);
         $this->post(route('register'), $this->validRegistration([
             'profile_photo' => $webp,
-            'email' => 'webp.user@example.test',
+            'email_local' => 'webp.user',
         ]))->assertSessionHasNoErrors();
 
-        $this->assertDatabaseHas('users', ['email' => 'png.user@example.test']);
-        $this->assertDatabaseHas('users', ['email' => 'webp.user@example.test']);
+        $this->assertDatabaseHas('users', ['email' => 'png.user@omcmis.gov.kh']);
+        $this->assertDatabaseHas('users', ['email' => 'webp.user@omcmis.gov.kh']);
     }
 
     public function test_registration_rejects_a_future_date_of_birth(): void
@@ -219,29 +222,89 @@ class RegistrationProfileTest extends TestCase
             'date_of_birth' => '12/04/1995',
         ]))->assertSessionHasErrors('date_of_birth');
 
-        $this->assertDatabaseMissing('users', ['email' => 'sok.chanta@example.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'sok.chanta@omcmis.gov.kh']);
     }
 
-    public function test_registration_rejects_a_duplicate_email_and_keeps_the_username_unique(): void
+    public function test_registration_rejects_a_duplicate_complete_email_and_keeps_the_username_unique(): void
     {
         $this->role('pharmacy');
 
+        // Another account already uses the username, but not the email.
         $existing = $this->staffUser('taken.user');
         $existing->update(['username' => 'sok.chanta']);
 
-        // A username that is already in use gets a numeric suffix.
         $this->post(route('register'), $this->validRegistration())
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('users', [
-            'email' => 'sok.chanta@example.test',
+            'email' => 'sok.chanta@omcmis.gov.kh',
             'username' => 'sok.chanta_2',
         ]);
 
-        // A duplicate email is still rejected.
+        // The complete email address is already in use.
+        $other = $this->staffUser('other.user');
+        $other->update(['email' => 'staff01@omcmis.gov.kh']);
+
         $this->post(route('register'), $this->validRegistration([
-            'email' => 'sok.chanta@example.test',
-        ]))->assertSessionHasErrors('email');
+            'email_local' => 'staff01',
+        ]))->assertSessionHasErrors('email_local');
+
+        $this->assertDatabaseMissing('users', ['email' => 'staff01@omcmis.gov.kh', 'name' => 'Sok Chanta']);
+    }
+
+    public function test_email_uses_the_fixed_omcmis_domain_and_rejects_other_domains(): void
+    {
+        $this->role('pharmacy');
+
+        // A plain name is accepted and stored with the fixed domain.
+        $this->post(route('register'), $this->validRegistration([
+            'email_local' => 'name',
+        ]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', ['email' => 'name@omcmis.gov.kh']);
+
+        // A name with digits is accepted too.
+        $this->post(route('register'), $this->validRegistration([
+            'email_local' => 'staff01',
+            'phone_number' => '012345679',
+        ]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', ['email' => 'staff01@omcmis.gov.kh']);
+
+        // An upper-case local part is normalized to lowercase.
+        $this->post(route('register'), $this->validRegistration([
+            'email_local' => 'Sok.Chanta2',
+            'phone_number' => '012345680',
+        ]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', ['email' => 'sok.chanta2@omcmis.gov.kh']);
+
+        // Another domain in the local part field is rejected.
+        $this->post(route('register'), $this->validRegistration([
+            'email_local' => 'name@gmail.com',
+        ]))->assertSessionHasErrors('email_local');
+
+        $this->post(route('register'), $this->validRegistration([
+            'email_local' => 'name@yahoo.com',
+        ]))->assertSessionHasErrors('email_local');
+
+        // An empty local part is rejected.
+        $this->post(route('register'), $this->validRegistration([
+            'email_local' => '',
+        ]))->assertSessionHasErrors('email_local');
+
+        // A direct request that sends the full email field cannot bypass the rule.
+        $payload = $this->validRegistration();
+        unset($payload['email_local']);
+        $payload['email'] = 'bypass@gmail.com';
+        $this->post(route('register'), $payload)->assertSessionHasErrors('email_local');
+
+        $this->assertDatabaseMissing('users', ['email' => 'name@gmail.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'bypass@gmail.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'name@yahoo.com']);
+        $this->assertDatabaseMissing('users', ['email' => '@omcmis.gov.kh']);
+
+        // A duplicate complete email is rejected.
+        $this->post(route('register'), $this->validRegistration([
+            'email_local' => 'name',
+        ]))->assertSessionHasErrors('email_local');
     }
 
     public function test_registration_requires_personal_fields(): void
@@ -348,7 +411,7 @@ class RegistrationProfileTest extends TestCase
 
         $response = $this->actingAs($user)->put(route('profile.update'), [
             'name' => 'Updated Name',
-            'email' => 'self.staff@example.test',
+            'email_local' => 'self.staff',
             'phone_number' => '011222333',
             'gender' => 'female',
             'date_of_birth' => '1990-01-15',
@@ -361,6 +424,7 @@ class RegistrationProfileTest extends TestCase
         $user->refresh();
 
         $this->assertSame('Updated Name', $user->name);
+        $this->assertSame('self.staff@omcmis.gov.kh', $user->email);
         $this->assertSame('011222333', $user->phone_number);
         $this->assertSame('female', $user->gender);
         $this->assertSame('1990-01-15', $user->date_of_birth?->toDateString());
@@ -381,7 +445,7 @@ class RegistrationProfileTest extends TestCase
 
         $this->actingAs($user)->put(route('profile.update'), [
             'name' => 'Allowed Name',
-            'email' => 'locked.staff@example.test',
+            'email_local' => 'locked.staff',
             'phone_number' => '011222333',
             'gender' => 'male',
             'date_of_birth' => '1992-06-01',
@@ -411,13 +475,53 @@ class RegistrationProfileTest extends TestCase
 
         $this->actingAs($user)->put(route('profile.update'), [
             'name' => $user->name,
-            'email' => $user->email,
+            'email_local' => 'validate.staff',
             'date_of_birth' => now()->addDay()->format('Y-m-d'),
             'profile_photo' => UploadedFile::fake()->create('bad.jpg', 10, 'application/pdf'),
         ])->assertSessionHasErrors(['date_of_birth', 'profile_photo']);
 
         $this->assertNull($user->fresh()->date_of_birth);
         $this->assertNull($user->fresh()->profile_photo);
+    }
+
+    public function test_profile_email_update_uses_the_fixed_domain_and_rejects_other_domains(): void
+    {
+        $user = $this->staffUser('profile.mail');
+
+        $this->actingAs($user)->get(route('profile.show'))
+            ->assertOk()
+            ->assertSee('name="email_local"', false)
+            ->assertSee('@omcmis.gov.kh');
+
+        $this->actingAs($user)->put(route('profile.update'), [
+            'name' => $user->name,
+            'email_local' => 'staff01',
+        ])->assertRedirect(route('profile.show'))->assertSessionHasNoErrors();
+
+        $this->assertSame('staff01@omcmis.gov.kh', $user->fresh()->email);
+
+        // Another account already uses staff01@omcmis.gov.kh.
+        $other = $this->staffUser('other.mail');
+        $this->actingAs($other)->put(route('profile.update'), [
+            'name' => $other->name,
+            'email_local' => 'staff01',
+        ])->assertSessionHasErrors('email_local');
+
+        foreach (['staff01@gmail.com', 'staff01@yahoo.com', '', 'bad name', '@omcmis.gov.kh'] as $bad) {
+            $this->actingAs($user)->put(route('profile.update'), [
+                'name' => $user->name,
+                'email_local' => $bad,
+            ])->assertSessionHasErrors('email_local');
+        }
+
+        // A direct request that sends a full email field cannot bypass the rule.
+        $this->actingAs($user)->put(route('profile.update'), [
+            'name' => $user->name,
+            'email' => 'staff01@gmail.com',
+        ])->assertSessionHasErrors('email_local');
+
+        $this->assertSame('staff01@omcmis.gov.kh', $user->fresh()->email);
+        $this->assertSame('other.mail@example.test', $other->fresh()->email);
     }
 
     // Test G — Existing admin user management still works

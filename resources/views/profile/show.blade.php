@@ -136,11 +136,35 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                        <label for="profile_email_local" class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                             {{ __('អ៊ីមែល') }} <span class="text-rose-500">*</span>
                         </label>
-                        <input type="email" name="email" value="{{ old('email', $user->email) }}" required
-                               class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        @php
+                            $fixedEmailDomain = \App\Http\Controllers\Auth\RegisteredUserController::EMAIL_DOMAIN;
+                            $currentEmailIsFixed = \Illuminate\Support\Str::endsWith(strtolower((string) $user->email), $fixedEmailDomain);
+                            $emailLocalDefault = $currentEmailIsFixed
+                                ? \Illuminate\Support\Str::beforeLast(strtolower((string) $user->email), '@')
+                                : '';
+                        @endphp
+                        <div class="flex w-full">
+                            <input id="profile_email_local" type="text" name="email_local" value="{{ old('email_local', $emailLocalDefault) }}" required
+                                   maxlength="64" pattern="[a-z0-9]+([._-][a-z0-9]+)*" autocomplete="off" inputmode="email" placeholder="name"
+                                   class="flex-1 min-w-0 px-3.5 py-2 rounded-l-xl border border-slate-200 dark:border-slate-700 border-r-0 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none @error('email_local') border-rose-500 @enderror">
+                            <span class="inline-flex items-center px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-sm font-mono font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-r-xl select-none whitespace-nowrap shrink-0" aria-readonly="true">
+                                {{ '@omcmis.gov.kh' }}
+                            </span>
+                        </div>
+                        @if(!$currentEmailIsFixed)
+                            <p class="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                                {{ __('អ៊ីមែលបច្ចុប្បន្ន:') }} <span class="font-mono">{{ $user->email }}</span> — {{ __('សូមបញ្ចូលឈ្មោះអ៊ីមែលថ្មីសម្រាប់ @omcmis.gov.kh') }}
+                            </p>
+                        @endif
+                        <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            {{ __('បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. name) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។') }}
+                        </p>
+                        @error('email_local')
+                            <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div>
