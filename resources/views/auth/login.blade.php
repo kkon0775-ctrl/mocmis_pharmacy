@@ -325,16 +325,45 @@
             const statusUrl = '{{ route('account.status') }}';
 
             return {
+                loginInput: '',
+                passwordInput: '',
+                showPassword: false,
                 isPending: false,
                 checkingStatus: false,
                 currentCheck: null,
                 statusTimer: null,
+                inputTimer: null,
+                lastStatus: null,
+                approvedShown: false,
+                suspendedShown: false,
+
+                init() {
+                    const startCheck = () => {
+                        window.clearTimeout(this.inputTimer);
+                        this.inputTimer = window.setTimeout(() => this.checkStatus(), 400);
+                    };
+
+                    this.$watch('loginInput', () => {
+                        this.approvedShown = false;
+                        this.suspendedShown = false;
+                        this.lastStatus = null;
+                        this.isPending = false;
+                        this.stopPolling();
+                        startCheck();
+                    });
+                    this.$watch('passwordInput', () => startCheck());
+
+                    if (this.loginInput.trim() !== '' && this.passwordInput !== '') {
+                        startCheck();
+                    }
+                },
 
                 checkStatus(intervalMs = 5000) {
                     const login = this.loginInput.trim();
+                    const password = this.passwordInput || '';
 
-                    // Nothing to check until an identifier is entered.
-                    if (login === '') {
+                    // Nothing to check until an identifier and password are entered.
+                    if (login === '' || password === '') {
                         this.stopPolling();
                         this.isPending = false;
                         return;
@@ -356,7 +385,7 @@
                             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
                         },
                         credentials: 'same-origin',
-                        body: JSON.stringify({ login: login })
+                        body: JSON.stringify({ login: login, password: password })
                     })
                         .then((response) => {
                             if (!response.ok) {
@@ -375,32 +404,41 @@
 
                             if (data.status === 'blocked') {
                                 // Unknown account or wrong password: say nothing new.
+                                this.lastStatus = 'blocked';
                                 this.isPending = false;
                                 this.stopPolling();
                                 return;
                             }
 
                             if (data.status === 'pending') {
+                                this.lastStatus = 'pending';
                                 this.isPending = true;
                                 this.scheduleCheck(intervalMs);
                                 return;
                             }
 
+                            const wasPending = this.lastStatus === 'pending';
+                            this.lastStatus = data.status;
                             this.isPending = false;
                             this.stopPolling();
 
                             if (data.status === 'active') {
-                                this.showApproved();
+                                if (wasPending) {
+                                    this.showApproved();
+                                }
                                 return;
                             }
 
                             if (data.status === 'suspended') {
-                                this.showSuspended();
+                                if (wasPending) {
+                                    this.showSuspended();
+                                }
                             }
                         })
                         .catch(() => {
                             // Network or server error: keep the form usable and retry later.
                             this.resetCheck();
+                            this.scheduleCheck(intervalMs);
                         });
                 },
 
