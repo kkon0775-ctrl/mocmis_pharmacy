@@ -114,7 +114,6 @@ class AccountApprovalTest extends TestCase
             'date_of_birth' => '1996-02-10',
             'phone_number' => '012345678',
             'email' => 'new.staff@example.test',
-            'username' => 'new.staff',
             'department_id' => $department->id,
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,

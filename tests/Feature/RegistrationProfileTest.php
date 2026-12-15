@@ -101,7 +101,6 @@ class RegistrationProfileTest extends TestCase
             'date_of_birth' => '1995-04-12',
             'phone_number' => '012345678',
             'email' => 'sok.chanta@example.test',
-            'username' => 'sok.chanta',
             'department_id' => Department::firstOrFail()->id,
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
@@ -113,6 +112,11 @@ class RegistrationProfileTest extends TestCase
     public function test_registration_with_all_required_fields_saves_profile_and_pending_status(): void
     {
         $this->role('pharmacy');
+
+        // The registration form does not ask for a username.
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertDontSee('name="username"', false);
 
         $response = $this->post(route('register'), $this->validRegistration());
 
@@ -193,14 +197,12 @@ class RegistrationProfileTest extends TestCase
         $this->post(route('register'), $this->validRegistration([
             'profile_photo' => $png,
             'email' => 'png.user@example.test',
-            'username' => 'png.user',
         ]))->assertSessionHasNoErrors();
 
         $webp = UploadedFile::fake()->image('face.webp', 200, 200);
         $this->post(route('register'), $this->validRegistration([
             'profile_photo' => $webp,
             'email' => 'webp.user@example.test',
-            'username' => 'webp.user',
         ]))->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('users', ['email' => 'png.user@example.test']);
@@ -220,28 +222,35 @@ class RegistrationProfileTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'sok.chanta@example.test']);
     }
 
-    public function test_registration_rejects_a_duplicate_email_or_username(): void
+    public function test_registration_rejects_a_duplicate_email_and_keeps_the_username_unique(): void
     {
-        $this->staffUser('existing.user');
+        $this->role('pharmacy');
 
+        $existing = $this->staffUser('taken.user');
+        $existing->update(['username' => 'sok.chanta']);
+
+        // A username that is already in use gets a numeric suffix.
+        $this->post(route('register'), $this->validRegistration())
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'sok.chanta@example.test',
+            'username' => 'sok.chanta_2',
+        ]);
+
+        // A duplicate email is still rejected.
         $this->post(route('register'), $this->validRegistration([
-            'email' => 'existing.user@example.test',
-            'username' => 'fresh.name',
+            'email' => 'sok.chanta@example.test',
         ]))->assertSessionHasErrors('email');
-
-        $this->post(route('register'), $this->validRegistration([
-            'email' => 'fresh.email@example.test',
-            'username' => 'existing.user',
-        ]))->assertSessionHasErrors('username');
     }
 
     public function test_registration_requires_personal_fields(): void
     {
         $payload = $this->validRegistration();
-        unset($payload['name'], $payload['gender'], $payload['date_of_birth'], $payload['phone_number'], $payload['username']);
+        unset($payload['name'], $payload['gender'], $payload['date_of_birth'], $payload['phone_number']);
 
         $this->post(route('register'), $payload)
-            ->assertSessionHasErrors(['name', 'gender', 'date_of_birth', 'phone_number', 'username']);
+            ->assertSessionHasErrors(['name', 'gender', 'date_of_birth', 'phone_number']);
     }
 
     // Test B — Pending account

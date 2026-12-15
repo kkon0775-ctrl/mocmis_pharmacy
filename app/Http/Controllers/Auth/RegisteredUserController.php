@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Throwable;
@@ -77,9 +78,6 @@ class RegisteredUserController extends Controller
             'date_of_birth.after'       => 'សូមបញ្ចូលថ្ងៃខែឆ្នាំកំណើតឱ្យបានត្រឹមត្រូវ។',
             'phone_number.required'     => 'សូមបញ្ចូលលេខទូរស័ព្ទរបស់អ្នក។',
             'phone_number.regex'        => 'លេខទូរស័ព្ទមិនត្រឹមត្រូវឡើយ។',
-            'username.required'         => 'សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (Username)។',
-            'username.unique'           => 'ឈ្មោះអ្នកប្រើប្រាស់នេះមានរួចហើយ។',
-            'username.regex'            => 'ឈ្មោះអ្នកប្រើប្រាស់អាចមានតែអក្សរឡាតាំង លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ។',
         ];
     }
 
@@ -115,7 +113,6 @@ class RegisteredUserController extends Controller
         $departmentsAvailable = $this->availableDepartments()->isNotEmpty();
 
         $request->merge([
-            'username' => strtolower(trim((string) $request->input('username'))),
             'email' => strtolower(trim((string) $request->input('email'))),
         ]);
 
@@ -126,7 +123,6 @@ class RegisteredUserController extends Controller
             'date_of_birth' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01'],
             'phone_number'  => ['required', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{6,30}$/'],
             'email'         => ['required', 'string', 'email', 'max:255', 'unique:' . User::class],
-            'username'      => ['required', 'string', 'max:50', 'regex:/^[a-z0-9_.-]+$/', 'unique:users,username'],
             'department_id' => $departmentsAvailable
                 ? ['required', 'integer', Rule::exists('departments', 'id')->where('is_active', true)]
                 : ['nullable'],
@@ -142,14 +138,17 @@ class RegisteredUserController extends Controller
             'password.confirmed'     => 'ការបញ្ជាក់ពាក្យសម្ងាត់មិនត្រូវគ្នាឡើយ',
         ]));
 
+        // Username is not asked on the form. Build it from the email and keep it unique.
+        $username = $this->generateUsername($validated['email']);
+
         // The stored filename is random and never comes from the uploaded file name.
         $photoPath = $request->file('profile_photo')->store('profile-photos', 'public');
 
         try {
-            $user = DB::transaction(function () use ($validated, $photoPath) {
+            $user = DB::transaction(function () use ($validated, $photoPath, $username) {
                 $user = User::create([
                     'name'          => $validated['name'],
-                    'username'      => $validated['username'],
+                    'username'      => $username,
                     'email'         => $validated['email'],
                     'phone_number'  => $validated['phone_number'],
                     'gender'        => $validated['gender'],
@@ -197,5 +196,30 @@ class RegisteredUserController extends Controller
 
         return redirect()->route('login')
             ->with('info', 'គណនីរបស់អ្នកត្រូវបានបង្កើត និងកំពុងរង់ចាំការអនុម័តបើកដំណើរការពីអ្នកគ្រប់គ្រងប្រព័ន្ធ (Administrator)។');
+    }
+
+    /**
+     * Build a unique username from the email address, for example sok.chanta.
+     */
+    private function generateUsername(string $email): string
+    {
+        $base = Str::lower(Str::before($email, '@'));
+        $base = (string) preg_replace('/[^a-z0-9_.-]+/', '.', $base);
+        $base = trim($base, '.-_');
+        $base = substr($base, 0, 40);
+
+        if ($base === '') {
+            $base = 'user';
+        }
+
+        $candidate = $base;
+        $suffix = 2;
+
+        while (User::where('username', $candidate)->exists()) {
+            $candidate = $base . '_' . $suffix;
+            $suffix++;
+        }
+
+        return $candidate;
     }
 }
