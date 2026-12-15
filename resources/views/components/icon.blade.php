@@ -239,6 +239,24 @@
         </svg>
         @break
 
+    {{-- Lucide: calendar (date of birth) --}}
+    @case('calendar')
+        <svg {{ $attributes->merge(['class' => $class]) }} fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 2v4"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 2v4"/>
+            <rect width="18" height="18" x="3" y="4" rx="2"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18"/>
+        </svg>
+        @break
+
+    {{-- Lucide: camera (profile photo) --}}
+    @case('camera')
+        <svg {{ $attributes->merge(['class' => $class]) }} fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3"/>
+        </svg>
+        @break
+
     {{-- Lucide: circle-check / check-circle (approved status) --}}
     @case('circle-check')
     @case('check-circle')

@@ -170,7 +170,11 @@
                                 <div class="flex items-center justify-end gap-1">
                                     @if($canManage)
                                         @if($accountStatus === \App\Models\User::ACCOUNT_PENDING)
-                                            <form action="{{ route('users.approve', $user) }}" method="POST" class="inline" data-no-confirm data-single-submit>
+                                            <form action="{{ route('users.approve', $user) }}" method="POST" class="inline"
+                                                  data-swal-confirm data-swal-icon="question"
+                                                  data-swal-title="Approve Account?"
+                                                  data-swal-text="Are you sure you want to approve this account?"
+                                                  data-swal-confirm-text="Approve" data-swal-cancel-text="Cancel" data-swal-color="#059669">
                                                 @csrf
                                                 <button type="submit" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 active:scale-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                                                         title="អនុម័តគណនី (Approve Account)" aria-label="អនុម័តគណនី (Approve Account)">
@@ -182,7 +186,7 @@
                                             <form action="{{ route('users.suspend', $user) }}" method="POST" class="inline"
                                                   data-swal-confirm data-swal-icon="warning"
                                                   data-swal-title="Suspend Account?"
-                                                  data-swal-text="បញ្ជាក់ការផ្អាកគណនី «{{ $user->name }}»? អ្នកប្រើប្រាស់នេះនឹងមិនអាចចូលប្រើប្រាស់ប្រព័ន្ធបានទេ រហូតដល់អ្នកបើកឡើងវិញ។"
+                                                  data-swal-text="Are you sure you want to suspend this account?"
                                                   data-swal-confirm-text="Yes, Suspend" data-swal-cancel-text="Cancel" data-swal-color="#d97706">
                                                 @csrf
                                                 <button type="submit" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 active:scale-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500/40"
@@ -194,9 +198,9 @@
                                         @else
                                             <form action="{{ route('users.activate', $user) }}" method="POST" class="inline"
                                                   data-swal-confirm data-swal-icon="question"
-                                                  data-swal-title="Activate Account?"
-                                                  data-swal-text="បញ្ជាក់ការបើកគណនី «{{ $user->name }}» ឡើងវិញ? អ្នកប្រើប្រាស់នេះនឹងអាចចូលប្រើប្រាស់ប្រព័ន្ធបានវិញ។"
-                                                  data-swal-confirm-text="Yes, Activate" data-swal-cancel-text="Cancel" data-swal-color="#059669">
+                                                  data-swal-title="Reactivate Account?"
+                                                  data-swal-text="Are you sure you want to reactivate this account?"
+                                                  data-swal-confirm-text="Yes, Reactivate" data-swal-cancel-text="Cancel" data-swal-color="#059669">
                                                 @csrf
                                                 <button type="submit" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 active:scale-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                                                         title="បើកគណនីឡើងវិញ (Activate Account)" aria-label="បើកគណនីឡើងវិញ (Activate Account)">
@@ -274,6 +278,10 @@
                 }
 
                 const submitConfirmed = function () {
+                    if (form.dataset.submitting === 'true') {
+                        return;
+                    }
+                    form.dataset.submitting = 'true';
                     form.dataset.confirmed = 'true';
                     form.querySelectorAll('button[type="submit"]').forEach(function (b) { b.disabled = true; });
                     HTMLFormElement.prototype.submit.call(form);

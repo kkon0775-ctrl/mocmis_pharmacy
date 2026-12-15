@@ -19,7 +19,7 @@
 
     <div class="max-w-4xl mx-auto space-y-6">
         <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-6 sm:p-8">
-            <form action="{{ route('users.store') }}" method="POST" class="space-y-6">
+            <form action="{{ route('users.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
                 @csrf
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -66,6 +66,38 @@
                         </label>
                         <input type="text" name="phone_number" value="{{ old('phone_number') }}" placeholder="ឧ. 012 999 888"
                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono focus:ring-2 focus:ring-violet-500 focus:outline-none">
+                    </div>
+
+                    <!-- Gender -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('ភេទ (Gender)') }}
+                        </label>
+                        <select name="gender" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none">
+                            <option value="" {{ old('gender') ? '' : 'selected' }}>{{ __('មិនបានបញ្ជាក់') }}</option>
+                            <option value="male" {{ old('gender') === 'male' ? 'selected' : '' }}>{{ __('ប្រុស (Male)') }}</option>
+                            <option value="female" {{ old('gender') === 'female' ? 'selected' : '' }}>{{ __('ស្រី (Female)') }}</option>
+                            <option value="other" {{ old('gender') === 'other' ? 'selected' : '' }}>{{ __('ផ្សេងៗ (Other)') }}</option>
+                        </select>
+                    </div>
+
+                    <!-- Date of Birth -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('ថ្ងៃខែឆ្នាំកំណើត (Date of Birth)') }}
+                        </label>
+                        <input type="date" name="date_of_birth" value="{{ old('date_of_birth') }}"
+                               min="1900-01-02" max="{{ now()->format('Y-m-d') }}"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono focus:ring-2 focus:ring-violet-500 focus:outline-none">
+                    </div>
+
+                    <!-- Profile Photo (optional on admin create) -->
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('រូបថត Profile (JPG, JPEG, PNG, WEBP មិនលើសពី 2 MB)') }}
+                        </label>
+                        <input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp"
+                               class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-violet-50 file:text-violet-700 dark:file:bg-slate-800 dark:file:text-violet-400 hover:file:bg-violet-100 cursor-pointer">
                     </div>
 
                     <!-- Active Status -->

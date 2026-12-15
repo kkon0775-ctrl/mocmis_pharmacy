@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -11,11 +12,13 @@ use App\Models\StockAdjustment;
 use App\Models\StockMovement;
 use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class ProfileController extends Controller
@@ -35,39 +38,74 @@ class ProfileController extends Controller
         return view('profile.show', compact('user', 'stats'));
     }
 
+    /**
+     * A user can change only their own personal data.
+     * Role, department, account status and permissions are never accepted here.
+     */
     public function update(Request $request)
     {
         $user = Auth::user();
-        $oldUserData = $user->only(['name', 'email', 'phone_number']);
+
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+        ]);
+
+        $oldUserData = [
+            'name'          => $user->name,
+            'email'         => $user->email,
+            'phone_number'  => $user->phone_number,
+            'gender'        => $user->gender,
+            'date_of_birth' => $user->date_of_birth?->toDateString(),
+            'profile_photo' => $user->profile_photo,
+        ];
 
         $validated = $request->validate([
             'name'          => ['required', 'string', 'max:255'],
-            'email'         => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email,' . $user->id],
-            'phone_number'  => ['nullable', 'string', 'max:30'],
-            'profile_photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:4096'],
-        ]);
+            'email'         => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id],
+            'phone_number'  => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{6,30}$/'],
+            'gender'        => ['nullable', Rule::in(User::GENDERS)],
+            'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01'],
+            'profile_photo' => RegisteredUserController::photoRules(false),
+        ], RegisteredUserController::profileMessages());
+
+        // Whitelist only the personal profile fields.
+        $userData = Arr::only($validated, ['name', 'email', 'phone_number', 'gender', 'date_of_birth']);
+
+        $oldPhoto = $user->profile_photo;
+        $newPhoto = null;
 
         if ($request->hasFile('profile_photo')) {
-            if ($user->profile_photo && Storage::disk('public')->exists($user->profile_photo)) {
-                Storage::disk('public')->delete($user->profile_photo);
-            }
-
-            $path = $request->file('profile_photo')->store('profile-photos', 'public');
-            $validated['profile_photo'] = $path;
+            $newPhoto = $request->file('profile_photo')->store('profile-photos', 'public');
+            $userData['profile_photo'] = $newPhoto;
         }
 
-        $user->update($validated);
+        $user->update($userData);
+
+        if ($newPhoto !== null && $oldPhoto && $oldPhoto !== $newPhoto && Storage::disk('public')->exists($oldPhoto)) {
+            Storage::disk('public')->delete($oldPhoto);
+        }
+
+        $fresh = $user->fresh();
+        $newUserData = [
+            'name'          => $fresh->name,
+            'email'         => $fresh->email,
+            'phone_number'  => $fresh->phone_number,
+            'gender'        => $fresh->gender,
+            'date_of_birth' => $fresh->date_of_birth?->toDateString(),
+            'profile_photo' => $fresh->profile_photo,
+        ];
         $changedFields = array_keys(array_filter(
             $oldUserData,
-            fn ($oldValue, $field): bool => $oldValue !== $user->{$field},
+            fn ($oldValue, $field): bool => $oldValue !== $newUserData[$field],
             ARRAY_FILTER_USE_BOTH
         ));
+
         if ($changedFields !== []) {
             DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendUserInfoChangedSafely(
-                $user,
+                $fresh,
                 $changedFields,
-                $user,
-                'profile-' . ($user->updated_at?->format('YmdHis.u') ?? 'updated')
+                $fresh,
+                'profile-' . ($fresh->updated_at?->format('YmdHis.u') ?? 'updated')
             ));
         }
 

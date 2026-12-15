@@ -28,11 +28,16 @@ class User extends Authenticatable
     /** Account was approved before and an administrator suspended it. */
     public const ACCOUNT_SUSPENDED = 'suspended';
 
+    /** Allowed values of the users.gender column. */
+    public const GENDERS = ['male', 'female', 'other'];
+
     protected $fillable = [
         'name',
         'username',
         'email',
         'phone_number',
+        'gender',
+        'date_of_birth',
         'password',
         'profile_photo',
         'is_active',
@@ -63,6 +68,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'date_of_birth' => 'date',
             'approved_at' => 'datetime',
             'suspended_at' => 'datetime',
             'approval_seen_at' => 'datetime',
@@ -299,6 +305,16 @@ class User extends Authenticatable
     public function getPrimaryRoleAttribute()
     {
         return $this->roles->first();
+    }
+
+    public function getGenderLabelAttribute(): string
+    {
+        return match ($this->gender) {
+            'male' => 'ប្រុស (Male)',
+            'female' => 'ស្រី (Female)',
+            'other' => 'ផ្សេងៗ (Other)',
+            default => '-',
+        };
     }
 
     public function getProfilePhotoUrlAttribute(): string

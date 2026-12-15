@@ -29,8 +29,8 @@
         <!-- Account summary -->
         <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-6 sm:p-8">
             <div class="flex flex-col sm:flex-row sm:items-center gap-4">
-                <img src="{{ $user->profile_photo_url }}" alt="{{ $user->name }}"
-                     class="w-16 h-16 rounded-2xl object-cover border border-slate-200 dark:border-slate-700">
+                <img src="{{ $user->profile_photo_url }}" alt="{{ __('រូបថត Profile របស់') }} {{ $user->name }}"
+                     class="w-20 h-20 rounded-2xl object-cover border border-slate-200 dark:border-slate-700">
                 <div class="flex-1 min-w-0">
                     <div class="font-black text-lg text-slate-900 dark:text-white truncate">{{ $user->name }}</div>
                     <div class="text-xs font-mono text-slate-500 dark:text-slate-400">#OMH-{{ str_pad($user->id, 4, '0', STR_PAD_LEFT) }} · {{ $user->username }}</div>
@@ -77,6 +77,14 @@
                     <dd class="font-mono text-slate-800 dark:text-slate-200 mt-0.5">{{ $user->phone_number ?? '-' }}</dd>
                 </div>
                 <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('ភេទ (Gender)') }}</dt>
+                    <dd class="text-slate-800 dark:text-slate-200 mt-0.5">{{ $user->gender_label }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('ថ្ងៃខែឆ្នាំកំណើត (Date of Birth)') }}</dt>
+                    <dd class="font-mono text-slate-800 dark:text-slate-200 mt-0.5">{{ $user->date_of_birth?->format('d/m/Y') ?? '-' }}</dd>
+                </div>
+                <div>
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('ផ្នែកទទួលបន្ទុក (Department)') }}</dt>
                     <dd class="text-slate-800 dark:text-slate-200 mt-0.5">{{ $user->department?->name ?? __('គ្មានផ្នែក (No department)') }}</dd>
                 </div>
@@ -93,8 +101,20 @@
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('កាលបរិច្ឆេទបង្កើត (Created)') }}</dt>
-                    <dd class="text-slate-800 dark:text-slate-200 mt-0.5">{{ $user->created_at?->format('Y-m-d H:i') ?? '-' }}</dd>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('កាលបរិច្ឆេទចុះឈ្មោះ (Registration Date)') }}</dt>
+                    <dd class="text-slate-800 dark:text-slate-200 mt-0.5">{{ $user->created_at?->format('d/m/Y H:i') ?? '-' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('ស្ថានភាពគណនី (Account Status)') }}</dt>
+                    <dd class="text-slate-800 dark:text-slate-200 mt-0.5">
+                        @if($accountStatus === \App\Models\User::ACCOUNT_ACTIVE)
+                            សកម្ម (Active / Approved)
+                        @elseif($accountStatus === \App\Models\User::ACCOUNT_SUSPENDED)
+                            ផ្អាកដំណើរការ (Suspended)
+                        @else
+                            រង់ចាំការអនុម័ត (Pending Approval)
+                        @endif
+                    </dd>
                 </div>
                 <div>
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('កាលបរិច្ឆេទអនុម័ត (Approved)') }}</dt>

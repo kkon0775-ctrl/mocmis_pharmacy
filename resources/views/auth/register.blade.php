@@ -33,7 +33,7 @@
 </head>
 
 <body class="bg-slate-50 dark:bg-slate-950 font-sans antialiased text-slate-800 dark:text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white relative overflow-x-hidden transition-colors duration-200"
-      x-data="{ showPass: false, showConfirm: false, dept: '{{ old('department_id') }}' }">
+      x-data="{ showPass: false, showConfirm: false, dept: '{{ old('department_id') }}', photoPreview: null, photoName: '', previewPhoto(event) { const file = event.target.files[0]; if (!file) { this.photoPreview = null; this.photoName = ''; return; } this.photoName = file.name; const reader = new FileReader(); reader.onload = e => { this.photoPreview = e.target.result; }; reader.readAsDataURL(file); } }">
 
     <!-- Ambient Subtle Background Glows -->
     <div class="fixed top-0 left-0 w-120 h-120 bg-blue-500/10 dark:bg-blue-500/15 rounded-full blur-[140px] pointer-events-none"></div>
@@ -80,8 +80,43 @@
             @endif
 
             <!-- Register Form -->
-            <form method="POST" action="{{ route('register') }}" class="space-y-4">
+            <form method="POST" action="{{ route('register') }}" enctype="multipart/form-data" class="space-y-4">
                 @csrf
+
+                <!-- Profile Photo (required) -->
+                <div>
+                    <label for="profile_photo" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('រូបថត Profile (Profile Photo)') }} <span class="text-rose-500">*</span>
+                    </label>
+                    <div class="flex items-center gap-4 p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                        <div class="w-20 h-20 rounded-2xl overflow-hidden shrink-0 bg-slate-200 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 flex items-center justify-center">
+                            <template x-if="photoPreview">
+                                <img :src="photoPreview" alt="Profile Photo Preview" class="w-full h-full object-cover">
+                            </template>
+                            <template x-if="!photoPreview">
+                                <x-icon name="camera" class="w-7 h-7 text-slate-400" />
+                            </template>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <input
+                                id="profile_photo"
+                                type="file"
+                                name="profile_photo"
+                                accept="image/jpeg,image/png,image/webp"
+                                required
+                                @change="previewPhoto($event)"
+                                class="w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 dark:file:bg-slate-800 dark:file:text-blue-400 hover:file:bg-blue-100 cursor-pointer @error('profile_photo') text-rose-600 @enderror"
+                            >
+                            <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                {{ __('រូបថតត្រូវបង្ហាញយ៉ាងច្បាស់ពីមុខម្ចាស់គណនី។ គាំទ្រ JPG, JPEG, PNG, WEBP និងមិនលើសពី 2 MB។') }}
+                            </p>
+                            <p class="text-[11px] text-slate-400" x-show="photoName" x-text="photoName" x-cloak></p>
+                            @error('profile_photo')
+                                <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400 font-semibold">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+                </div>
 
                 <!-- Full Name -->
                 <div>
@@ -98,6 +133,30 @@
                         placeholder="ឧ. សុខ ចិន្តា"
                         class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
                     >
+                    @error('name')
+                        <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- Username -->
+                <div>
+                    <label for="username" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('ឈ្មោះអ្នកប្រើប្រាស់ (Username)') }} <span class="text-rose-500">*</span>
+                    </label>
+                    <input
+                        id="username"
+                        type="text"
+                        name="username"
+                        value="{{ old('username') }}"
+                        required
+                        maxlength="50"
+                        pattern="[A-Za-z0-9_.\-]+"
+                        placeholder="ឧ. sok.chanta"
+                        class="w-full px-4 py-2.5 text-sm font-mono bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                    >
+                    @error('username')
+                        <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <!-- Email -->
@@ -114,21 +173,75 @@
                         placeholder="name@omcmis.gov.kh"
                         class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
                     >
+                    @error('email')
+                        <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <!-- Phone Number -->
                 <div>
                     <label for="phone_number" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                        {{ __('លេខទូរស័ព្ទ (Phone Number)') }}
+                        {{ __('លេខទូរស័ព្ទ (Phone Number)') }} <span class="text-rose-500">*</span>
                     </label>
                     <input
                         id="phone_number"
-                        type="text"
+                        type="tel"
                         name="phone_number"
                         value="{{ old('phone_number') }}"
+                        required
                         placeholder="012 345 678"
-                        class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                        class="w-full px-4 py-2.5 text-sm font-mono bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
                     >
+                    @error('phone_number')
+                        <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- Gender & Date of Birth -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="gender" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            {{ __('ភេទ (Gender)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <select
+                            id="gender"
+                            name="gender"
+                            required
+                            class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                        >
+                            <option value="" disabled {{ old('gender') ? '' : 'selected' }}>{{ __('សូមជ្រើសរើសភេទ') }}</option>
+                            <option value="male" {{ old('gender') === 'male' ? 'selected' : '' }}>{{ __('ប្រុស (Male)') }}</option>
+                            <option value="female" {{ old('gender') === 'female' ? 'selected' : '' }}>{{ __('ស្រី (Female)') }}</option>
+                            <option value="other" {{ old('gender') === 'other' ? 'selected' : '' }}>{{ __('ផ្សេងៗ (Other)') }}</option>
+                        </select>
+                        @error('gender')
+                            <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="date_of_birth" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            {{ __('ថ្ងៃខែឆ្នាំកំណើត (Date of Birth)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <x-icon name="calendar" class="w-4 h-4" />
+                            </div>
+                            <input
+                                id="date_of_birth"
+                                type="date"
+                                name="date_of_birth"
+                                value="{{ old('date_of_birth') }}"
+                                min="1900-01-02"
+                                max="{{ now()->format('Y-m-d') }}"
+                                required
+                                class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                            >
+                        </div>
+                        @error('date_of_birth')
+                            <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                        @enderror
+                    </div>
                 </div>
 
                 <!-- Department (single choice) -->

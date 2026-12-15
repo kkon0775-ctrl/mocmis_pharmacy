@@ -76,6 +76,8 @@
                         <p><span class="text-slate-400">Username:</span> <strong class="font-mono text-slate-700 dark:text-slate-300">{{ $user->username }}</strong></p>
                         <p><span class="text-slate-400">Email:</span> <strong class="font-mono text-slate-700 dark:text-slate-300">{{ $user->email }}</strong></p>
                         <p><span class="text-slate-400">Phone:</span> <strong class="font-mono text-slate-700 dark:text-slate-300">{{ $user->phone_number ?: 'មិនមាន' }}</strong></p>
+                        <p><span class="text-slate-400">Gender:</span> <strong class="text-slate-700 dark:text-slate-300">{{ $user->gender_label }}</strong></p>
+                        <p><span class="text-slate-400">Date of Birth:</span> <strong class="font-mono text-slate-700 dark:text-slate-300">{{ $user->date_of_birth?->format('d/m/Y') ?? 'មិនមាន' }}</strong></p>
                     </div>
                 </div>
             </div>
@@ -118,7 +120,7 @@
             <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-6 shadow-sm space-y-5">
                 <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
                     <h4 class="font-bold text-base text-slate-900 dark:text-white">ព័ត៌មានផ្ទាល់ខ្លួន (Personal Info)</h4>
-                    <p class="text-xs text-slate-500">កែប្រែឈ្មោះ អ៊ីមែល និងរូបថត Profile</p>
+                    <p class="text-xs text-slate-500">កែប្រែឈ្មោះ ភេទ ថ្ងៃខែឆ្នាំកំណើត លេខទូរស័ព្ទ អ៊ីមែល និងរូបថត Profile</p>
                 </div>
 
                 <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
@@ -149,13 +151,37 @@
                                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     </div>
 
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="profile_gender" class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                                {{ __('ភេទ (Gender)') }}
+                            </label>
+                            <select id="profile_gender" name="gender"
+                                    class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                <option value="" {{ old('gender', $user->gender) ? '' : 'selected' }}>{{ __('មិនបានបញ្ជាក់') }}</option>
+                                <option value="male" {{ old('gender', $user->gender) === 'male' ? 'selected' : '' }}>{{ __('ប្រុស (Male)') }}</option>
+                                <option value="female" {{ old('gender', $user->gender) === 'female' ? 'selected' : '' }}>{{ __('ស្រី (Female)') }}</option>
+                                <option value="other" {{ old('gender', $user->gender) === 'other' ? 'selected' : '' }}>{{ __('ផ្សេងៗ (Other)') }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="profile_date_of_birth" class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                                {{ __('ថ្ងៃខែឆ្នាំកំណើត (Date of Birth)') }}
+                            </label>
+                            <input id="profile_date_of_birth" type="date" name="date_of_birth"
+                                   value="{{ old('date_of_birth', $user->date_of_birth?->format('Y-m-d')) }}"
+                                   min="1900-01-02" max="{{ now()->format('Y-m-d') }}"
+                                   class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                    </div>
+
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                            {{ __('រូបថត Profile (រូបភាព jpg, png, webp)') }}
+                            {{ __('រូបថត Profile (JPG, JPEG, PNG, WEBP មិនលើសពី 2 MB)') }}
                         </label>
                         <div class="flex items-center gap-3">
                             <img :src="photoPreview" alt="Preview" class="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0">
-                            <input id="profile_photo_input" type="file" name="profile_photo" accept="image/jpeg,image/png,image/jpg,image/webp"
+                            <input id="profile_photo_input" type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp"
                                    @change="previewPhoto($event)"
                                    class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 dark:file:bg-slate-800 dark:file:text-blue-400 hover:file:bg-blue-100 cursor-pointer">
                             @if($user->profile_photo)

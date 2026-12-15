@@ -6,10 +6,15 @@ use App\Models\User;
 use App\Models\Role;
 use App\Models\AuditLog;
 use App\Models\Department;
+use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 
 class UserController extends Controller
@@ -67,30 +72,39 @@ class UserController extends Controller
             'name'         => ['required', 'string', 'max:255'],
             'username'     => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
             'email'        => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'phone_number' => ['nullable', 'string', 'max:30'],
+            'phone_number' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{6,30}$/'],
+            'gender'        => ['nullable', Rule::in(User::GENDERS)],
+            'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01'],
+            'profile_photo' => RegisteredUserController::photoRules(false),
             'password'     => ['required', 'confirmed', Rules\Password::defaults()],
             'role_ids'     => ['required', 'array', 'min:1'],
             'role_ids.*'   => ['exists:roles,id'],
             'is_active'    => ['boolean'],
             'department_id' => ['nullable', 'exists:departments,id'],
-        ], [
+        ], array_merge(RegisteredUserController::profileMessages(), [
             'name.required'     => 'សូមបញ្ចូលឈ្មោះពេញ',
             'username.required' => 'សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (Username)',
             'username.unique'   => 'ឈ្មោះអ្នកប្រើប្រាស់នេះមានរួចហើយ',
             'email.required'    => 'សូមបញ្ចូលអ៊ីមែល',
             'email.unique'      => 'អ៊ីមែលនេះមានក្នុងប្រព័ន្ធរួចហើយ',
             'role_ids.required' => 'សូមជ្រើសរើសតួនាទីយ៉ាងហោចណាស់មួយ',
-        ]);
+        ]));
 
         $isActive = $request->boolean('is_active', true);
+        $photoPath = $request->hasFile('profile_photo')
+            ? $request->file('profile_photo')->store('profile-photos', 'public')
+            : null;
 
-        $user = DB::transaction(function () use ($request, $isActive) {
+        $user = DB::transaction(function () use ($request, $isActive, $photoPath) {
             $user = User::create([
-                'name'         => $request->name,
-                'username'     => strtolower(trim($request->username)),
-                'email'        => strtolower(trim($request->email)),
-                'phone_number' => $request->phone_number,
-                'password'     => Hash::make($request->password),
+                'name'          => $request->name,
+                'username'      => strtolower(trim($request->username)),
+                'email'         => strtolower(trim($request->email)),
+                'phone_number'  => $request->phone_number,
+                'gender'        => $request->gender ?: null,
+                'date_of_birth' => $request->date_of_birth ?: null,
+                'profile_photo' => $photoPath,
+                'password'      => Hash::make($request->password),
                 'is_active'    => $isActive,
                 'approved_at'  => $isActive ? now() : null,
                 'approved_by'  => $isActive ? auth()->id() : null,
@@ -173,25 +187,53 @@ class UserController extends Controller
             'name'         => ['required', 'string', 'max:255'],
             'username'     => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username,' . $user->id],
             'email'        => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id],
-            'phone_number' => ['nullable', 'string', 'max:30'],
+            'phone_number' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{6,30}$/'],
+            'gender'        => ['nullable', Rule::in(User::GENDERS)],
+            'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01'],
+            'profile_photo' => RegisteredUserController::photoRules(false),
             'password'     => ['nullable', 'confirmed', Rules\Password::defaults()],
             'role_ids'     => ['required', 'array', 'min:1'],
             'role_ids.*'   => ['exists:roles,id'],
             'is_active'    => ['boolean'],
-        ]);
+        ], array_merge(RegisteredUserController::profileMessages(), [
+            'name.required'     => 'សូមបញ្ចូលឈ្មោះពេញ',
+            'username.required' => 'សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (Username)',
+            'username.unique'   => 'ឈ្មោះអ្នកប្រើប្រាស់នេះមានរួចហើយ',
+            'email.required'    => 'សូមបញ្ចូលអ៊ីមែល',
+            'email.unique'      => 'អ៊ីមែលនេះមានក្នុងប្រព័ន្ធរួចហើយ',
+            'role_ids.required' => 'សូមជ្រើសរើសតួនាទីយ៉ាងហោចណាស់មួយ',
+        ]));
 
         $oldRoleNames = $user->roles()->orderBy('name')->pluck('name')->all();
-        $oldUserData = $user->only(['name', 'username', 'email', 'phone_number']);
+        $oldUserData = [
+            'name'          => $user->name,
+            'username'      => $user->username,
+            'email'         => $user->email,
+            'phone_number'  => $user->phone_number,
+            'gender'        => $user->gender,
+            'date_of_birth' => $user->date_of_birth?->toDateString(),
+            'profile_photo' => $user->profile_photo,
+        ];
         $wasActive = (bool) $user->is_active;
-        [$updatedUser, $auditLogId] = DB::transaction(function () use ($request, $user, $wasActive) {
+        $oldPhoto = $user->profile_photo;
+        $newPhoto = $request->hasFile('profile_photo')
+            ? $request->file('profile_photo')->store('profile-photos', 'public')
+            : null;
+        [$updatedUser, $auditLogId] = DB::transaction(function () use ($request, $user, $wasActive, $newPhoto) {
             $isActive = $request->boolean('is_active');
             $userData = [
-                'name'         => $request->name,
-                'username'     => strtolower(trim($request->username)),
-                'email'        => strtolower(trim($request->email)),
-                'phone_number' => $request->phone_number,
-                'is_active'    => $isActive,
+                'name'          => $request->name,
+                'username'      => strtolower(trim($request->username)),
+                'email'         => strtolower(trim($request->email)),
+                'phone_number'  => $request->phone_number,
+                'gender'        => $request->gender ?: null,
+                'date_of_birth' => $request->date_of_birth ?: null,
+                'is_active'     => $isActive,
             ];
+
+            if ($newPhoto !== null) {
+                $userData['profile_photo'] = $newPhoto;
+            }
 
             // Keep the approval columns in line with the is_active flag.
             if ($isActive && !$wasActive) {
@@ -220,11 +262,24 @@ class UserController extends Controller
 
             return [$user->fresh('roles'), $auditLog->id];
         });
+        if ($newPhoto !== null && $oldPhoto && $oldPhoto !== $newPhoto && Storage::disk('public')->exists($oldPhoto)) {
+            Storage::disk('public')->delete($oldPhoto);
+        }
+
         $newRoleNames = $updatedUser->roles->pluck('name')->sort()->values()->all();
         $eventKey = 'audit-' . $auditLogId;
+        $newUserData = [
+            'name'          => $updatedUser->name,
+            'username'      => $updatedUser->username,
+            'email'         => $updatedUser->email,
+            'phone_number'  => $updatedUser->phone_number,
+            'gender'        => $updatedUser->gender,
+            'date_of_birth' => $updatedUser->date_of_birth?->toDateString(),
+            'profile_photo' => $updatedUser->profile_photo,
+        ];
         $changedFields = array_keys(array_filter(
             $oldUserData,
-            fn ($oldValue, $field): bool => $oldValue !== $updatedUser->{$field},
+            fn ($oldValue, $field): bool => $oldValue !== $newUserData[$field],
             ARRAY_FILTER_USE_BOTH
         ));
         if ($request->filled('password')) {
@@ -266,13 +321,19 @@ class UserController extends Controller
             return $this->statusError('Cannot Approve Account', 'គណនីនេះមិនមានស្ថានភាពរង់ចាំការអនុម័តទេ។');
         }
 
-        $this->applyAccountStatus($user, [
-            'is_active' => true,
-            'approved_at' => $user->approved_at ?? now(),
-            'approved_by' => $user->approved_by ?? auth()->id(),
-            'suspended_at' => null,
-            'approval_seen_at' => null,
-        ], 'APPROVE', ['status' => 'approved']);
+        try {
+            $this->applyAccountStatus($user, [
+                'is_active' => true,
+                'approved_at' => $user->approved_at ?? now(),
+                'approved_by' => $user->approved_by ?? auth()->id(),
+                'suspended_at' => null,
+                'approval_seen_at' => null,
+            ], 'APPROVE', ['status' => 'approved']);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->statusError('Account Update Failed', 'មិនអាចអនុម័តគណនីបានឡើយ។ សូមព្យាយាមម្តងទៀត។');
+        }
 
         return back()->with('swal', [
             'icon' => 'success',
@@ -294,10 +355,21 @@ class UserController extends Controller
             return $this->statusError('Account Is Not Active', 'គណនីនេះមិនមែនជាគណនីសកម្មទេ។');
         }
 
-        $this->applyAccountStatus($user, [
-            'is_active' => false,
-            'suspended_at' => now(),
-        ], 'SUSPEND', ['status' => 'suspended']);
+        try {
+            $this->applyAccountStatus($user, [
+                'is_active' => false,
+                'suspended_at' => now(),
+                // A new remember token invalidates saved "remember me" cookies.
+                'remember_token' => Str::random(60),
+            ], 'SUSPEND', ['status' => 'suspended']);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->statusError('Account Update Failed', 'មិនអាចផ្អាកគណនីបានឡើយ។ សូមព្យាយាមម្តងទៀត។');
+        }
+
+        // End active server-side sessions of the suspended user.
+        $this->invalidateUserSessions($user);
 
         return back()->with('swal', [
             'icon' => 'success',
@@ -319,10 +391,16 @@ class UserController extends Controller
             return $this->statusError('Account Needs Approval', 'គណនីនេះនៅរង់ចាំការអនុម័ត។ សូមប្រើប៊ូតុងអនុម័តគណនី (Approve) ជំនួសវិញ។');
         }
 
-        $this->applyAccountStatus($user, [
-            'is_active' => true,
-            'suspended_at' => null,
-        ], 'ACTIVATE', ['status' => 'active']);
+        try {
+            $this->applyAccountStatus($user, [
+                'is_active' => true,
+                'suspended_at' => null,
+            ], 'ACTIVATE', ['status' => 'active']);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->statusError('Account Update Failed', 'មិនអាចបើកគណនីឡើងវិញបានឡើយ។ សូមព្យាយាមម្តងទៀត។');
+        }
 
         return back()->with('swal', [
             'icon' => 'success',
@@ -351,7 +429,8 @@ class UserController extends Controller
     private function applyAccountStatus(User $user, array $attributes, string $auditAction, array $auditValues): void
     {
         [$freshUser, $auditLogId] = DB::transaction(function () use ($user, $attributes, $auditAction, $auditValues) {
-            $user->update($attributes);
+            // forceFill also saves remember_token, which is not mass assignable.
+            $user->forceFill($attributes)->save();
 
             $auditLog = AuditLog::log($auditAction, 'Users', $user->id, null, array_merge([
                 'username' => $user->username,
@@ -365,6 +444,18 @@ class UserController extends Controller
             auth()->user(),
             'audit-' . $auditLogId
         ));
+    }
+
+    /**
+     * Remove database sessions of a user so an old browser session ends.
+     */
+    private function invalidateUserSessions(User $user): void
+    {
+        $table = config('session.table', 'sessions');
+
+        if (config('session.driver') === 'database' && Schema::hasTable($table)) {
+            DB::table($table)->where('user_id', $user->id)->delete();
+        }
     }
 
     private function statusError(string $title, string $text)

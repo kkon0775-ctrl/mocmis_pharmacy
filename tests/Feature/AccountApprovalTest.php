@@ -9,7 +9,9 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\TelegramNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AccountApprovalTest extends TestCase
@@ -24,6 +26,7 @@ class AccountApprovalTest extends TestCase
 
         config(['app.key' => 'base64:' . base64_encode(str_repeat('t', 32))]);
         $this->withoutVite();
+        Storage::fake('public');
 
         // Never call Telegram in tests.
         $this->mock(TelegramNotificationService::class, function ($mock) {
@@ -105,9 +108,13 @@ class AccountApprovalTest extends TestCase
         $department = Department::firstOrFail();
 
         $response = $this->post(route('register'), [
+            'profile_photo' => UploadedFile::fake()->image('face.jpg', 300, 300),
             'name' => 'New Staff',
-            'email' => 'new.staff@example.test',
+            'gender' => 'female',
+            'date_of_birth' => '1996-02-10',
             'phone_number' => '012345678',
+            'email' => 'new.staff@example.test',
+            'username' => 'new.staff',
             'department_id' => $department->id,
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
@@ -404,7 +411,9 @@ class AccountApprovalTest extends TestCase
         $this->assertStringContainsString('អនុម័តគណនី (Approve Account)', $html);
         $this->assertStringContainsString('Suspend Account?', $html);
         $this->assertStringContainsString('Yes, Suspend', $html);
-        $this->assertStringContainsString('Activate Account?', $html);
+        $this->assertStringContainsString('Reactivate Account?', $html);
+        $this->assertStringContainsString('Approve Account?', $html);
+        $this->assertStringContainsString('Are you sure you want to approve this account?', $html);
 
         // Status filter offers the three statuses.
         $this->assertStringContainsString('name="status"', $html);
