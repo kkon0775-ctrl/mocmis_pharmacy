@@ -44,6 +44,8 @@ class ProfileController extends Controller
      */
     public function update(Request $request)
     {
+        User::ensureAccountColumns();
+
         $user = Auth::user();
 
         $request->merge([

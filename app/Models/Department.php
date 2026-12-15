@@ -153,48 +153,65 @@ class Department extends Model
             }
 
             $now = now();
+            $defaultCodes = array_column(self::DEFAULTS, 0);
+
+            // One read, then write only the rows that are missing or out of date.
+            // This keeps the page fast and avoids ~25 queries on every request.
+            $rows = DB::table('departments')
+                ->whereIn('code', array_merge($defaultCodes, self::LEGACY_CODES))
+                ->get(['id', 'code', 'name', 'name_km', 'is_active'])
+                ->keyBy('code');
+
+            $inserts = [];
 
             foreach (self::DEFAULTS as [$code, $name]) {
-                $existing = DB::table('departments')->where('code', $code)->first();
+                $row = $rows->get($code);
 
-                if ($existing) {
-                    DB::table('departments')->where('id', $existing->id)->update([
+                if (!$row) {
+                    $inserts[] = [
+                        'code' => $code,
+                        'name' => $name,
+                        'name_km' => $name,
+                        'is_active' => true,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+
+                    continue;
+                }
+
+                if ($row->name !== $name || $row->name_km !== $name || !(bool) $row->is_active) {
+                    DB::table('departments')->where('id', $row->id)->update([
                         'name' => $name,
                         'name_km' => $name,
                         'is_active' => true,
                         'updated_at' => $now,
                     ]);
-
-                    continue;
                 }
+            }
 
-                DB::table('departments')->insert([
-                    'code' => $code,
-                    'name' => $name,
-                    'name_km' => $name,
-                    'is_active' => true,
-                    'created_at' => $now,
+            if ($inserts !== []) {
+                DB::table('departments')->insert($inserts);
+            }
+
+            $legacyActiveIds = [];
+
+            foreach (self::LEGACY_CODES as $code) {
+                $row = $rows->get($code);
+
+                if ($row && (bool) $row->is_active) {
+                    $legacyActiveIds[] = $row->id;
+                }
+            }
+
+            if ($legacyActiveIds !== []) {
+                DB::table('departments')->whereIn('id', $legacyActiveIds)->update([
+                    'is_active' => false,
                     'updated_at' => $now,
                 ]);
             }
 
-            DB::table('departments')->whereIn('code', self::LEGACY_CODES)->update([
-                'is_active' => false,
-                'updated_at' => $now,
-            ]);
-
-            if (Schema::hasTable('users') && !Schema::hasColumn('users', 'department_id')) {
-                Schema::table('users', function (Blueprint $table): void {
-                    $table->unsignedBigInteger('department_id')->nullable()->index();
-                });
-            }
-
-            if (Schema::hasTable('users') && !Schema::hasColumn('users', 'department_approved_at')) {
-                Schema::table('users', function (Blueprint $table): void {
-                    $table->timestamp('department_approved_at')->nullable();
-                    $table->unsignedBigInteger('department_approved_by')->nullable();
-                });
-            }
+            User::ensureAccountColumns();
         } catch (Throwable $e) {
             report($e);
         }

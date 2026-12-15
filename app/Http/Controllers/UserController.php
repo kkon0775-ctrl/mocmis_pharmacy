@@ -68,6 +68,8 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        User::ensureAccountColumns();
+
         $request->validate([
             'name'         => ['required', 'string', 'max:255'],
             'username'     => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
@@ -183,6 +185,8 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
+        User::ensureAccountColumns();
+
         $request->validate([
             'name'         => ['required', 'string', 'max:255'],
             'username'     => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username,' . $user->id],
@@ -317,6 +321,8 @@ class UserController extends Controller
      */
     public function approve(Request $request, User $user)
     {
+        User::ensureAccountColumns();
+
         if (!$user->isPendingApproval()) {
             return $this->statusError('Cannot Approve Account', 'គណនីនេះមិនមានស្ថានភាពរង់ចាំការអនុម័តទេ។');
         }
@@ -347,6 +353,8 @@ class UserController extends Controller
      */
     public function suspend(Request $request, User $user)
     {
+        User::ensureAccountColumns();
+
         if ($user->id === auth()->id()) {
             return $this->statusError('Cannot Suspend Your Own Account', 'អ្នកមិនអាចផ្អាកគណនីផ្ទាល់ខ្លួនរបស់អ្នកបានឡើយ។');
         }
@@ -383,6 +391,8 @@ class UserController extends Controller
      */
     public function activate(Request $request, User $user)
     {
+        User::ensureAccountColumns();
+
         if ($user->is_active) {
             return $this->statusError('Account Is Already Active', 'គណនីនេះសកម្មរួចហើយ។');
         }

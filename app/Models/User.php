@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class User extends Authenticatable
 {
@@ -30,6 +34,96 @@ class User extends Authenticatable
 
     /** Allowed values of the users.gender column. */
     public const GENDERS = ['male', 'female', 'other'];
+
+    /**
+     * Create the profile, approval and department columns when an old
+     * database does not have them yet. Existing rows keep their data.
+     */
+    public static function ensureAccountColumns(): void
+    {
+        try {
+            if (!Schema::hasTable('users')) {
+                return;
+            }
+
+            $existing = Schema::getColumnListing('users');
+            $wanted = [
+                'gender', 'date_of_birth',
+                'approved_at', 'approved_by', 'suspended_at', 'approval_seen_at',
+                'department_id', 'department_approved_at', 'department_approved_by',
+            ];
+            $missing = array_values(array_diff($wanted, $existing));
+
+            if ($missing === []) {
+                return;
+            }
+
+            Schema::table('users', function (Blueprint $table) use ($missing): void {
+                if (in_array('gender', $missing, true)) {
+                    $table->string('gender', 20)->nullable();
+                }
+                if (in_array('date_of_birth', $missing, true)) {
+                    $table->date('date_of_birth')->nullable();
+                }
+                if (in_array('approved_at', $missing, true)) {
+                    $table->timestamp('approved_at')->nullable();
+                }
+                if (in_array('approved_by', $missing, true)) {
+                    $table->unsignedBigInteger('approved_by')->nullable();
+                }
+                if (in_array('suspended_at', $missing, true)) {
+                    $table->timestamp('suspended_at')->nullable();
+                }
+                if (in_array('approval_seen_at', $missing, true)) {
+                    $table->timestamp('approval_seen_at')->nullable();
+                }
+                if (in_array('department_id', $missing, true)) {
+                    $table->unsignedBigInteger('department_id')->nullable()->index();
+                }
+                if (in_array('department_approved_at', $missing, true)) {
+                    $table->timestamp('department_approved_at')->nullable();
+                }
+                if (in_array('department_approved_by', $missing, true)) {
+                    $table->unsignedBigInteger('department_approved_by')->nullable();
+                }
+            });
+
+            // When the approval columns are new, mark existing active accounts as approved.
+            if (in_array('approved_at', $missing, true) && in_array('approval_seen_at', $missing, true)) {
+                $now = now();
+
+                DB::table('users')
+                    ->where('is_active', true)
+                    ->whereNull('approved_at')
+                    ->update([
+                        'approved_at' => DB::raw('COALESCE(created_at, CURRENT_TIMESTAMP)'),
+                        'approval_seen_at' => DB::raw('COALESCE(created_at, CURRENT_TIMESTAMP)'),
+                    ]);
+
+                if (Schema::hasTable('audit_logs')) {
+                    $previouslyActive = DB::table('audit_logs')
+                        ->where('action', 'LOGIN')
+                        ->whereNotNull('user_id')
+                        ->distinct()
+                        ->pluck('user_id');
+
+                    if ($previouslyActive->isNotEmpty()) {
+                        DB::table('users')
+                            ->where('is_active', false)
+                            ->whereIn('id', $previouslyActive)
+                            ->whereNull('approved_at')
+                            ->update([
+                                'approved_at' => DB::raw('COALESCE(created_at, CURRENT_TIMESTAMP)'),
+                                'approval_seen_at' => DB::raw('COALESCE(created_at, CURRENT_TIMESTAMP)'),
+                                'suspended_at' => $now,
+                            ]);
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
 
     protected $fillable = [
         'name',

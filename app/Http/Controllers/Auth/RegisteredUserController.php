@@ -165,6 +165,9 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request)
     {
+        // Old databases may not have the profile and approval columns yet.
+        User::ensureAccountColumns();
+
         $departmentsAvailable = $this->availableDepartments()->isNotEmpty();
 
         $request->merge([
