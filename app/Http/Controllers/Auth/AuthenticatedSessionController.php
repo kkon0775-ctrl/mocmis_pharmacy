@@ -15,11 +15,33 @@ use Illuminate\Validation\ValidationException;
 
 class AuthenticatedSessionController extends Controller
 {
+    /** Login error alert shown when the username or password does not match. */
+    public const LOGIN_FAILED_TITLE = 'Login Failed';
+
+    public const LOGIN_FAILED_MESSAGE = 'ឈ្មោះអ្នកប្រើប្រាស់ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ។';
+
+    /** Shown when an account is suspended by an administrator. */
+    public const SUSPENDED_ACCOUNT_MESSAGE = 'គណនីរបស់អ្នកត្រូវបានផ្អាកការប្រើប្រាស់។ សូមទាក់ទង Administrator។';
+
+
+    /** Shown once when an account is approved by an administrator. */
+    public const ACCOUNT_APPROVED_ALERT = 'account_approved';
+
     /** Shown while an account waits for an administrator. */
     public const PENDING_APPROVAL_MESSAGE = 'គណនីរបស់អ្នកត្រូវបានបង្កើត និងកំពុងរង់ចាំការអនុម័តបើកដំណើរការពីអ្នកគ្រប់គ្រងប្រព័ន្ធ (Administrator)។';
 
     /** Shown once after an administrator approved the account. */
     public const APPROVED_ACCOUNT_MESSAGE = 'គណនីរបស់អ្នកត្រូវបានអនុម័តដោយជោគជ័យ! អ្នកអាចចូលប្រើប្រាស់ប្រព័ន្ធ OMCMIS Pharmacy បានហើយ។';
+
+    /**
+     * Flash one account alert code to the session and redirect back with the login field kept.
+     */
+    private function withSwal(string $key, ?string $text = null)
+    {
+        session()->flash('swal_alert', ['alert' => $key] + ($text ? ['text' => $text] : []));
+
+        return back();
+    }
 
     /**
      * Display the login view.
@@ -62,21 +84,31 @@ class AuthenticatedSessionController extends Controller
         if (!$user || !Hash::check((string) $request->input('password'), $user->password)) {
             RateLimiter::hit($throttleKey, 60);
 
-            return back()->withErrors([
-                'login' => 'ឈ្មោះអ្នកប្រើប្រាស់/អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវឡើយ។',
-            ])->onlyInput('login');
+            session()->flash('swal_alert', [
+                'alert' => 'login_failed',
+                'title' => self::LOGIN_FAILED_TITLE,
+                'text' => self::LOGIN_FAILED_MESSAGE,
+            ]);
+
+            return back()
+                ->withErrors(['login' => self::LOGIN_FAILED_MESSAGE])
+                ->withInput(['login' => $request->input('login')]);
         }
 
         if (!$user->is_active) {
             RateLimiter::hit($throttleKey, 60);
 
             if ($user->isPendingApproval()) {
-                return back()->with('info', self::PENDING_APPROVAL_MESSAGE)->onlyInput('login');
+                return back()->withSwal('account_pending', self::PENDING_APPROVAL_MESSAGE)
+                    ->withErrors(['login' => self::PENDING_APPROVAL_MESSAGE])
+                    ->withInput(['login' => $request->input('login')])
+                    ->with('info', self::PENDING_APPROVAL_MESSAGE);
             }
 
-            return back()->withErrors([
-                'login' => 'គណនីរបស់អ្នកត្រូវបានផ្អាកដំណើរការ។ សូមទាក់ទងអ្នកគ្រប់គ្រងប្រព័ន្ធ។',
-            ])->onlyInput('login');
+            return back()
+                ->withSwal('account_suspended', self::SUSPENDED_ACCOUNT_MESSAGE)
+                ->withErrors(['login' => self::SUSPENDED_ACCOUNT_MESSAGE])
+                ->withInput(['login' => $request->input('login')]);
         }
 
         Auth::login($user, $request->boolean('remember'));
@@ -100,7 +132,8 @@ class AuthenticatedSessionController extends Controller
         if ($user->approved_at !== null && $user->approval_seen_at === null) {
             $user->forceFill(['approval_seen_at' => now()])->save();
 
-            $redirect->with('approved', self::APPROVED_ACCOUNT_MESSAGE);
+            $redirect->with('swal_alert', ['alert' => self::ACCOUNT_APPROVED_ALERT])
+                ->with('approved', self::APPROVED_ACCOUNT_MESSAGE);
         }
 
         return $redirect;

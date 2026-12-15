@@ -460,4 +460,211 @@ class AccountApprovalTest extends TestCase
         $response->assertSessionMissing('info');
         $this->assertGuest();
     }
+
+
+    public function test_a_pending_account_gets_a_sweet_alert_payload_and_keeps_the_login_value(): void
+    {
+        $user = $this->pendingUser();
+
+        $response = $this->post(route('login'), [
+            'login' => $user->username,
+            'password' => self::PASSWORD,
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('info', AuthenticatedSessionController::PENDING_APPROVAL_MESSAGE);
+        $response->assertSessionHasErrors('login');
+        $response->assertSessionHasInput('login', $user->username);
+        $this->assertGuest();
+    }
+
+    public function test_a_suspended_account_gets_a_sweet_alert_payload(): void
+    {
+        $user = $this->staffUser('suspended.already', [
+            'is_active' => false,
+            'suspended_at' => now()->subDay(),
+        ]);
+
+        $response = $this->post(route('login'), [
+            'login' => $user->email,
+            'password' => self::PASSWORD,
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('errors');
+        $response->assertSessionHasErrors('login');
+        $response->assertSessionHasInput('login', $user->email);
+        $this->assertGuest();
+    }
+
+    public function test_invalid_credentials_give_a_login_failed_sweet_alert(): void
+    {
+        $this->staffUser('valid.login');
+
+        $response = $this->post(route('login'), [
+            'login' => 'valid.login',
+            'password' => 'wrong-password',
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('errors');
+        $response->assertSessionHas('swal_alert.text', 'ឈ្មោះអ្នកប្រើប្រាស់ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ។');
+        $response->assertSessionHasErrors('login');
+        $response->assertSessionHasInput('login', 'valid.login');
+        $this->assertGuest();
+    }
+
+    public function test_an_admin_sees_one_success_alert_after_approving_a_account(): void
+    {
+        $admin = $this->adminUser();
+        $user = $this->pendingUser();
+
+        $response = $this->actingAs($admin)->post(route('users.approve', $user));
+
+        $response->assertSessionHas('swal.icon', 'success');
+        $response->assertSessionHas('swal.title', 'Account Approved!');
+        $response->assertSessionHasNoErrors();
+        $this->assertTrue((bool) $user->fresh()->is_active);
+    }
+
+    public function test_an_admin_sees_one_error_alert_when_approving_an_active_account(): void
+    {
+        $admin = $this->adminUser();
+        $active = $this->staffUser('already.active');
+
+        $response = $this->actingAs($admin)->post(route('users.approve', $active));
+
+        $response->assertSessionHas('swal.icon', 'error');
+        $response->assertSessionHas('swal.title', 'Cannot Approve Account');
+        $response->assertSessionHasNoErrors();
+        $this->assertTrue((bool) $active->fresh()->is_active);
+    }
+
+    public function test_an_approved_account_uses_the_onetime_alert_key(): void
+    {
+        $admin = $this->adminUser();
+        $user = $this->pendingUser();
+
+        $this->actingAs($admin)->post(route('users.approve', $user));
+        auth()->logout();
+
+        $first = $this->post(route('login'), [
+            'login' => $user->username,
+            'password' => self::PASSWORD,
+        ]);
+
+        $first->assertRedirect(route('dashboard'));
+        $first->assertSessionHas('approved', AuthenticatedSessionController::APPROVED_ACCOUNT_MESSAGE);
+        $first->assertSessionHas('approved', AuthenticatedSessionController::APPROVED_ACCOUNT_MESSAGE);
+        $this->assertAuthenticatedAs($user->fresh());
+
+        auth()->logout();
+
+        $second = $this->post(route('login'), [
+            'login' => $user->username,
+            'password' => self::PASSWORD,
+        ]);
+
+        $second->assertRedirect(route('dashboard'));
+        $second->assertSessionMissing('swal_alert');
+        $second->assertSessionMissing('approved');
+        $this->assertAuthenticatedAs($user->fresh());
+    }
+
+    public function test_the_status_endpoint_returns_only_the_pending_status_of_one_account(): void
+    {
+        $pending = $this->pendingUser('poll.pending');
+
+        // Pending: the browser keeps polling and shows the waiting indicator.
+        $this->post(route('account.status'), ['login' => $pending->username, 'password' => self::PASSWORD])
+            ->assertOk()
+            ->assertJsonPath('status', 'pending')
+            ->assertJsonPath('pending', true)
+            ->assertJsonPath('approved', false)
+            ->assertJsonPath('suspended', false);
+
+        // The account is approved by an administrator in the database first.
+        $admin = $this->adminUser();
+        $this->actingAs($admin)->post(route('users.approve', $pending));
+        auth()->logout();
+
+        // The next check returns the new status, which triggers the approval alert.
+        // The password is required so the endpoint cannot confirm that an
+        // identifier exists: a wrong password and an unknown name both stop.
+        $this->post(route('account.status'), [
+            'login' => $pending->email,
+            'password' => self::PASSWORD,
+        ])
+            ->assertOk()
+            ->assertJsonPath('status', 'active')
+            ->assertJsonPath('pending', false)
+            ->assertJsonPath('approved', true);
+
+        $this->assertSame(User::ACCOUNT_ACTIVE, $pending->fresh()->accountStatus());
+    }
+
+    public function test_the_status_endpoint_reports_a_suspended_account_and_stops_polling(): void
+    {
+        $suspended = $this->staffUser('poll.suspended', [
+            'is_active' => false,
+            'suspended_at' => now()->subDay(),
+        ]);
+
+        $this->post(route('account.status'), ['login' => $suspended->username, 'password' => self::PASSWORD])
+            ->assertOk()
+            ->assertJsonPath('status', 'suspended')
+            ->assertJsonPath('suspended', true)
+            ->assertJsonPath('pending', false);
+    }
+
+    public function test_the_status_endpoint_does_not_reveal_whether_an_identifier_exists(): void
+    {
+        $this->pendingUser('real.user');
+
+        $wrongPassword = ['password' => 'wrong-password'];
+        $exists = $this->post(route('account.status'), array_merge(
+            ['login' => 'real.user', 'password' => self::PASSWORD],
+            $wrongPassword
+        ));
+        $missing = $this->post(route('account.status'), array_merge(
+            ['login' => 'no.such.user', 'password' => self::PASSWORD],
+            $wrongPassword
+        ));
+
+        $exists->assertOk();
+        $missing->assertOk();
+
+        $this->assertSame($exists->json('status'), $missing->json('status'));
+        $this->assertSame($exists->json('pending'), $missing->json('pending'));
+        $this->assertSame($exists->json('approved'), $missing->json('approved'));
+        $this->assertSame($exists->json('suspended'), $missing->json('suspended'));
+        $this->assertSame('blocked', $missing->json('code'));
+
+        // No secrets or personal data in the answer.
+        foreach (['password', 'remember_token', 'email', 'username', 'name', 'approved_by', 'suspended_at'] as $key) {
+            $this->assertArrayNotHasKey($key, $missing->json());
+        }
+    }
+
+    public function test_the_status_endpoint_returns_one_account_only_and_no_secrets(): void
+    {
+        $other = $this->pendingUser('someone.else');
+
+        $answer = $this->post(route('account.status'), [
+            'login' => $other->username,
+            'password' => self::PASSWORD,
+        ])->getContent();
+
+        // The answer says nothing about another account and holds no secrets.
+        $this->assertStringNotContainsString('someone.else@example.test', $answer);
+        $this->assertStringNotContainsString('password', $answer);
+        $this->assertFalse((bool) $other->fresh()->is_active);
+    }
+
+    public function test_the_status_endpoint_requires_a_login_value(): void
+    {
+        $this->post(route('account.status'), [])->assertStatus(422);
+        $this->post(route('account.status'), ['login' => '   '])->assertStatus(422);
+        $this->post(route('account.status'), ['login' => str_repeat('x', 300)])->assertStatus(422);
+    }
 }

@@ -71,6 +71,13 @@
             @endif
 
             <!-- Main Content Area -->
+            @if (session('swal_alert'))
+                @php($alert = session('swal_alert'))
+                <div class="mb-5 p-4 rounded-2xl border text-xs sm:text-sm flex items-start gap-3 shadow-sm @if ($alert['alert'] === 'account_approved') bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 @elseif ($alert['alert'] === 'account_pending') bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300 @elseif ($alert['alert'] === 'account_suspended') bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 @else bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 @endif" role="status">
+                    <span class="font-semibold leading-relaxed">{{ $alert['text'] ?? '' }}</span>
+                </div>
+            @endif
+
             <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
                 @if (session('approved'))
                 <div class="mb-5 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm flex items-center gap-3 shadow-sm" role="status" data-account-approved>

@@ -179,6 +179,18 @@
                     </div>
                 @endif
 
+                <!-- Pending status indicator (shown while the server says Pending Approval) -->
+                <div x-show="isPending" x-cloak
+                     class="mb-4 flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
+                     role="status" aria-live="polite">
+                    <span class="relative flex h-2.5 w-2.5 shrink-0">
+                        <span class="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75 animate-ping"></span>
+                        <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500"></span>
+                    </span>
+                    <span class="leading-relaxed">Waiting for Administrator Approval</span>
+                    <span class="ml-auto shrink-0 text-[10px] font-bold uppercase tracking-wider text-amber-600/80 dark:text-amber-400/70">5s check</span>
+                </div>
+
                 <!-- Login Form -->
                 <form method="POST" action="{{ route('login') }}" class="space-y-5">
                     @csrf
@@ -310,10 +322,146 @@
 
     <script>
         function loginManager() {
+            const statusUrl = '{{ route('account.status') }}';
+
             return {
-                showPassword: false,
-                loginInput: '{{ old('login', '') }}',
-                passwordInput: '',
+                isPending: false,
+                checkingStatus: false,
+                currentCheck: null,
+                statusTimer: null,
+
+                checkStatus(intervalMs = 5000) {
+                    const login = this.loginInput.trim();
+
+                    // Nothing to check until an identifier is entered.
+                    if (login === '') {
+                        this.stopPolling();
+                        this.isPending = false;
+                        return;
+                    }
+
+                    if (this.checkingStatus || this.currentCheck !== null) {
+                        return;
+                    }
+
+                    this.checkingStatus = true;
+                    this.currentCheck = { login: login };
+
+                    fetch(statusUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ login: login })
+                    })
+                        .then((response) => {
+                            if (!response.ok) {
+                                throw new Error('status response ' + response.status);
+                            }
+
+                            return response.json();
+                        })
+                        .then((data) => {
+                            if (this.currentCheck && this.currentCheck.login !== login) {
+                                this.resetCheck();
+                                return;
+                            }
+
+                            this.resetCheck();
+
+                            if (data.status === 'blocked') {
+                                // Unknown account or wrong password: say nothing new.
+                                this.isPending = false;
+                                this.stopPolling();
+                                return;
+                            }
+
+                            if (data.status === 'pending') {
+                                this.isPending = true;
+                                this.scheduleCheck(intervalMs);
+                                return;
+                            }
+
+                            this.isPending = false;
+                            this.stopPolling();
+
+                            if (data.status === 'active') {
+                                this.showApproved();
+                                return;
+                            }
+
+                            if (data.status === 'suspended') {
+                                this.showSuspended();
+                            }
+                        })
+                        .catch(() => {
+                            // Network or server error: keep the form usable and retry later.
+                            this.resetCheck();
+                        });
+                },
+
+                resetCheck() {
+                    this.checkingStatus = false;
+                    this.currentCheck = null;
+                },
+
+                scheduleCheck(intervalMs) {
+                    window.clearTimeout(this.statusTimer);
+                    this.statusTimer = window.setTimeout(() => this.checkStatus(intervalMs), intervalMs);
+                },
+
+                stopPolling() {
+                    window.clearTimeout(this.statusTimer);
+                    this.statusTimer = null;
+                },
+
+                showApproved() {
+                    if (this.approvedShown || window.Swal === undefined) {
+                        return;
+                    }
+
+                    this.approvedShown = true;
+                    this.stopPolling();
+
+                    window.Swal.fire({
+                        icon: 'success',
+                        title: 'Account Approved!',
+                        html: '<div class="font-sans"><p class="text-xs sm:text-sm leading-relaxed">គណនីរបស់អ្នកត្រូវបានអនុម័តដោយជោគជ័យ! អ្នកអាចចូលប្រើប្រាស់ប្រព័ន្ធ OMCMIS Pharmacy បានហើយ។</p></div>',
+                        confirmButtonText: 'Continue',
+                        confirmButtonColor: '#0145F2'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.stopPolling();
+                            document.getElementById('login')?.focus();
+                        }
+                    });
+                },
+
+                showSuspended() {
+                    if (this.suspendedShown || window.Swal === undefined) {
+                        return;
+                    }
+
+                    this.suspendedShown = true;
+                    this.stopPolling();
+
+                    window.Swal.fire({
+                        icon: 'warning',
+                        title: 'Account Suspended',
+                        html: '<div class="font-sans"><p class="text-xs sm:text-sm leading-relaxed">គណនីរបស់អ្នកត្រូវបានផ្អាកការប្រើប្រាស់។ សូមទាក់ទង Administrator ដើម្បីសួរអំណាច។</p></div>',
+                        confirmButtonText: 'OK',
+                        confirmButtonColor: '#e11d48'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            document.getElementById('login')?.focus();
+                        }
+                    });
+                },
+
                 fillDemo(u, p) {
                     this.loginInput = u;
                     this.passwordInput = p;
