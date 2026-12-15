@@ -153,6 +153,33 @@ html.dark .nav-curved-active::after {
                 }
                 return $sidebarDepartmentCode === $sidebarModuleDepartmentCodes[$slug];
             };
+
+            // A section header shows only when at least one of its items is visible.
+            $sidebarWarehouseModules = [
+                ['receivings', ['stock.receive']],
+                ['issuings', ['stock.issue']],
+                ['requests', ['requests.manage', 'requests.approve']],
+                ['transfers', ['transfers.manage', 'transfers.approve']],
+                ['warehouses', ['warehouses.manage']],
+                ['inventory', ['medicines.view']],
+                ['batches', ['medicines.view', 'batches.manage']],
+                ['expiration', ['medicines.view', 'batches.manage']],
+                ['suppliers', ['suppliers.manage']],
+                ['adjustments', ['stock.adjust']],
+                ['movements', ['medicines.view', 'reports.view']],
+            ];
+            $sidebarShowWarehouseSection = false;
+            foreach ($sidebarWarehouseModules as [$sidebarSlug, $sidebarPermissions]) {
+                if (!$sidebarCanSeeModule($sidebarSlug)) {
+                    continue;
+                }
+                foreach ($sidebarPermissions as $sidebarPermission) {
+                    if ($sidebarUser?->hasPermission($sidebarPermission)) {
+                        $sidebarShowWarehouseSection = true;
+                        break 2;
+                    }
+                }
+            }
         @endphp
         
         <!-- Section Header: Overview -->
@@ -199,12 +226,14 @@ html.dark .nav-curved-active::after {
         </a>
         @endif
 
+        @if($sidebarShowWarehouseSection)
         <!-- Section Header: Warehouse Operations -->
         <div class="px-3 pt-3 pb-1" :class="{ 'lg:hidden': sidebarCollapsed }">
             <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                 {{ app()->getLocale() === 'en' ? 'Warehouse Operations' : 'ប្រតិបត្តិការឃ្លាំង' }}
             </span>
         </div>
+        @endif
 
         @if(auth()->user()?->hasPermission('stock.receive') && $sidebarCanSeeModule('receivings'))
         <!-- 4. ទទួលថ្នាំចូល (Stock Receiving) -->
