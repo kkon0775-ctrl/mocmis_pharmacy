@@ -72,6 +72,15 @@
 
             <!-- Main Content Area -->
             <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+                @if (session('approved'))
+                <div class="mb-5 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm flex items-center gap-3 shadow-sm" role="status" data-account-approved>
+                    <span class="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                        <x-icon name="circle-check" class="w-5 h-5" />
+                    </span>
+                    <span class="font-semibold leading-relaxed">{{ session('approved') }}</span>
+                </div>
+                @endif
+
                 {{ $slot }}
             </main>
         </div>
@@ -286,6 +295,18 @@
 
                 @if (session('info'))
                     window.showToast('info', @json(session('info')));
+                @endif
+
+                // Account action feedback from the server (approve, suspend, activate).
+                @if (session('swal'))
+                    if (hasSwal()) {
+                        window.Swal.fire({
+                            confirmButtonColor: '#0145F2',
+                            confirmButtonText: 'យល់ព្រម',
+                            ...@json(session('swal')),
+                            ...window.getSwalTheme()
+                        });
+                    }
                 @endif
 
                 @if (session('status'))

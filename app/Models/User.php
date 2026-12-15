@@ -19,6 +19,15 @@ class User extends Authenticatable
      */
     public const FULL_ACCESS_ROLES = ['admin', 'pharmacist', 'super_admin'];
 
+    /** Account waits for an administrator to approve it. */
+    public const ACCOUNT_PENDING = 'pending';
+
+    /** Account can sign in. */
+    public const ACCOUNT_ACTIVE = 'active';
+
+    /** Account was approved before and an administrator suspended it. */
+    public const ACCOUNT_SUSPENDED = 'suspended';
+
     protected $fillable = [
         'name',
         'username',
@@ -27,6 +36,10 @@ class User extends Authenticatable
         'password',
         'profile_photo',
         'is_active',
+        'approved_at',
+        'approved_by',
+        'suspended_at',
+        'approval_seen_at',
         'department_id',
         'department_approved_at',
         'department_approved_by',
@@ -50,8 +63,42 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'approved_at' => 'datetime',
+            'suspended_at' => 'datetime',
+            'approval_seen_at' => 'datetime',
             'department_approved_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Account status: pending approval, active, or suspended.
+     */
+    public function accountStatus(): string
+    {
+        if ((bool) $this->is_active) {
+            return self::ACCOUNT_ACTIVE;
+        }
+
+        if ($this->suspended_at !== null || $this->approved_at !== null) {
+            return self::ACCOUNT_SUSPENDED;
+        }
+
+        return self::ACCOUNT_PENDING;
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return $this->accountStatus() === self::ACCOUNT_PENDING;
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->accountStatus() === self::ACCOUNT_SUSPENDED;
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->approved_at !== null;
     }
 
     public function department()

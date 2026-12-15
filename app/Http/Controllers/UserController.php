@@ -16,7 +16,7 @@ class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $query = User::with('roles');
+        $query = User::with(['roles', 'department']);
 
         if ($request->filled('search')) {
             $search = trim($request->search);
@@ -30,6 +30,17 @@ class UserController extends Controller
 
         if ($request->filled('role')) {
             $query->whereHas('roles', fn ($rq) => $rq->where('name', $request->role));
+        }
+
+        if ($request->filled('status')) {
+            match ($request->status) {
+                'pending' => $query->where('is_active', false)->whereNull('approved_at')->whereNull('suspended_at'),
+                'active' => $query->where('is_active', true),
+                'suspended' => $query->where('is_active', false)->where(function ($q) {
+                    $q->whereNotNull('suspended_at')->orWhereNotNull('approved_at');
+                }),
+                default => null,
+            };
         }
 
         if ($request->filled('is_active')) {
@@ -71,14 +82,19 @@ class UserController extends Controller
             'role_ids.required' => 'សូមជ្រើសរើសតួនាទីយ៉ាងហោចណាស់មួយ',
         ]);
 
-        $user = DB::transaction(function () use ($request) {
+        $isActive = $request->boolean('is_active', true);
+
+        $user = DB::transaction(function () use ($request, $isActive) {
             $user = User::create([
                 'name'         => $request->name,
                 'username'     => strtolower(trim($request->username)),
                 'email'        => strtolower(trim($request->email)),
                 'phone_number' => $request->phone_number,
                 'password'     => Hash::make($request->password),
-                'is_active'    => $request->boolean('is_active', true),
+                'is_active'    => $isActive,
+                'approved_at'  => $isActive ? now() : null,
+                'approved_by'  => $isActive ? auth()->id() : null,
+                'approval_seen_at' => $isActive ? now() : null,
                 'department_id' => $request->input('department_id') ?: null,
                 'department_approved_at' => $request->filled('department_id') ? now() : null,
                 'department_approved_by' => $request->filled('department_id') ? auth()->id() : null,
@@ -102,6 +118,15 @@ class UserController extends Controller
 
         return redirect()->route('users.index')
             ->with('success', "គណនីបុគ្គលិក «{$user->name}» ត្រូវបានបង្កើតដោយជោគជ័យ!");
+    }
+
+    public function show(User $user)
+    {
+        $user->load(['roles', 'department']);
+
+        $auditLogs = AuditLog::where('user_id', $user->id)->latest('id')->limit(20)->get();
+
+        return view('users.show', compact('user', 'auditLogs'));
     }
 
     public function edit(User $user)
@@ -158,14 +183,28 @@ class UserController extends Controller
         $oldRoleNames = $user->roles()->orderBy('name')->pluck('name')->all();
         $oldUserData = $user->only(['name', 'username', 'email', 'phone_number']);
         $wasActive = (bool) $user->is_active;
-        [$updatedUser, $auditLogId] = DB::transaction(function () use ($request, $user) {
+        [$updatedUser, $auditLogId] = DB::transaction(function () use ($request, $user, $wasActive) {
+            $isActive = $request->boolean('is_active');
             $userData = [
                 'name'         => $request->name,
                 'username'     => strtolower(trim($request->username)),
                 'email'        => strtolower(trim($request->email)),
                 'phone_number' => $request->phone_number,
-                'is_active'    => $request->boolean('is_active'),
+                'is_active'    => $isActive,
             ];
+
+            // Keep the approval columns in line with the is_active flag.
+            if ($isActive && !$wasActive) {
+                $userData['suspended_at'] = null;
+
+                if ($user->approved_at === null) {
+                    $userData['approved_at'] = now();
+                    $userData['approved_by'] = auth()->id();
+                    $userData['approval_seen_at'] = now();
+                }
+            } elseif (!$isActive && $wasActive) {
+                $userData['suspended_at'] = now();
+            }
 
             if ($request->filled('password')) {
                 $userData['password'] = Hash::make($request->password);
@@ -218,24 +257,123 @@ class UserController extends Controller
             ->with('success', "គណនីបុគ្គលិក «{$user->name}» ត្រូវបានកែប្រែដោយជោគជ័យ!");
     }
 
-    public function toggleActive(User $user)
+    /**
+     * Approve a pending account. Only pending accounts can be approved.
+     */
+    public function approve(Request $request, User $user)
     {
-        if ($user->id === auth()->id()) {
-            return back()->with('error', 'អ្នកមិនអាចផ្អាកគណនីផ្ទាល់ខ្លួនរបស់អ្នកបានឡើយ!');
+        if (!$user->isPendingApproval()) {
+            return $this->statusError('Cannot Approve Account', 'គណនីនេះមិនមានស្ថានភាពរង់ចាំការអនុម័តទេ។');
         }
 
-        [$user, $auditLogId] = DB::transaction(function () use ($user) {
-            $user->is_active = !$user->is_active;
-            $user->save();
+        $this->applyAccountStatus($user, [
+            'is_active' => true,
+            'approved_at' => $user->approved_at ?? now(),
+            'approved_by' => $user->approved_by ?? auth()->id(),
+            'suspended_at' => null,
+            'approval_seen_at' => null,
+        ], 'APPROVE', ['status' => 'approved']);
 
-            $auditLog = AuditLog::log('TOGGLE_ACTIVE', 'Users', $user->id, null, ['is_active' => $user->is_active]);
+        return back()->with('swal', [
+            'icon' => 'success',
+            'title' => 'Account Approved!',
+            'text' => 'គណនីត្រូវបានអនុម័តដោយជោគជ័យ។',
+        ]);
+    }
+
+    /**
+     * Suspend an active account. The user cannot sign in until an administrator activates it.
+     */
+    public function suspend(Request $request, User $user)
+    {
+        if ($user->id === auth()->id()) {
+            return $this->statusError('Cannot Suspend Your Own Account', 'អ្នកមិនអាចផ្អាកគណនីផ្ទាល់ខ្លួនរបស់អ្នកបានឡើយ។');
+        }
+
+        if (!$user->is_active) {
+            return $this->statusError('Account Is Not Active', 'គណនីនេះមិនមែនជាគណនីសកម្មទេ។');
+        }
+
+        $this->applyAccountStatus($user, [
+            'is_active' => false,
+            'suspended_at' => now(),
+        ], 'SUSPEND', ['status' => 'suspended']);
+
+        return back()->with('swal', [
+            'icon' => 'success',
+            'title' => 'Account Suspended!',
+            'text' => 'គណនីត្រូវបានផ្អាកដំណើរការដោយជោគជ័យ។ អ្នកប្រើប្រាស់មិនអាចចូលប្រើប្រាស់ប្រព័ន្ធបានទេ។',
+        ]);
+    }
+
+    /**
+     * Reactivate a suspended account. A pending account must be approved instead.
+     */
+    public function activate(Request $request, User $user)
+    {
+        if ($user->is_active) {
+            return $this->statusError('Account Is Already Active', 'គណនីនេះសកម្មរួចហើយ។');
+        }
+
+        if ($user->isPendingApproval()) {
+            return $this->statusError('Account Needs Approval', 'គណនីនេះនៅរង់ចាំការអនុម័ត។ សូមប្រើប៊ូតុងអនុម័តគណនី (Approve) ជំនួសវិញ។');
+        }
+
+        $this->applyAccountStatus($user, [
+            'is_active' => true,
+            'suspended_at' => null,
+        ], 'ACTIVATE', ['status' => 'active']);
+
+        return back()->with('swal', [
+            'icon' => 'success',
+            'title' => 'Account Activated!',
+            'text' => 'គណនីត្រូវបានបើកដំណើរការឡើងវិញដោយជោគជ័យ។',
+        ]);
+    }
+
+    /**
+     * Legacy toggle: picks the action that fits the current account status.
+     */
+    public function toggleActive(Request $request, User $user)
+    {
+        if ($user->is_active) {
+            return $this->suspend($request, $user);
+        }
+
+        return $user->isPendingApproval()
+            ? $this->approve($request, $user)
+            : $this->activate($request, $user);
+    }
+
+    /**
+     * Save an account status change, write the audit log, then send the Telegram notice.
+     */
+    private function applyAccountStatus(User $user, array $attributes, string $auditAction, array $auditValues): void
+    {
+        [$freshUser, $auditLogId] = DB::transaction(function () use ($user, $attributes, $auditAction, $auditValues) {
+            $user->update($attributes);
+
+            $auditLog = AuditLog::log($auditAction, 'Users', $user->id, null, array_merge([
+                'username' => $user->username,
+            ], $auditValues));
 
             return [$user->fresh(), $auditLog->id];
         });
-        $statusText = $user->is_active ? 'សកម្ម (Active)' : 'អសកម្ម (Deactivated)';
-        DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendUserStatusSafely($user, auth()->user(), 'audit-' . $auditLogId));
 
-        return back()->with('success', "គណនីបុគ្គលិក «{$user->name}» ត្រូវបានប្តូរទៅជា «{$statusText}»!");
+        DB::afterCommit(fn () => app(TelegramNotificationService::class)->sendUserStatusSafely(
+            $freshUser,
+            auth()->user(),
+            'audit-' . $auditLogId
+        ));
+    }
+
+    private function statusError(string $title, string $text)
+    {
+        return back()->with('swal', [
+            'icon' => 'error',
+            'title' => $title,
+            'text' => $text,
+        ]);
     }
 
     public function destroy(User $user)

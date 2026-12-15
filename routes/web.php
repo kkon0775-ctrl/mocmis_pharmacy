@@ -202,7 +202,10 @@ Route::middleware(['auth', 'active_user'])->group(function () {
     Route::middleware('permission:users.manage')->group(function () {
         Route::patch('/users/{user}/department', [UserController::class, 'updateDepartment'])->name('users.department.update');
         Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
-        Route::resource('users', UserController::class)->except(['show']);
+        Route::post('/users/{user}/approve', [UserController::class, 'approve'])->name('users.approve');
+        Route::post('/users/{user}/suspend', [UserController::class, 'suspend'])->name('users.suspend');
+        Route::post('/users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+        Route::resource('users', UserController::class);
     });
 
     // 16. តួនាទី និងសិទ្ធិ (Roles and Permissions)

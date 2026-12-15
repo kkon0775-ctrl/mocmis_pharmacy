@@ -17,9 +17,16 @@ class EnsureUserIsActive
         $user = $request->user();
 
         if ($user && !$user->is_active) {
+            $pending = $user->isPendingApproval();
+
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
+            if ($pending) {
+                return redirect()->route('login')
+                    ->with('info', 'គណនីរបស់អ្នកត្រូវបានបង្កើត និងកំពុងរង់ចាំការអនុម័តបើកដំណើរការពីអ្នកគ្រប់គ្រងប្រព័ន្ធ (Administrator)។');
+            }
 
             return redirect()->route('login')->withErrors([
                 'login' => 'គណនីរបស់អ្នកត្រូវបានផ្អាកដំណើរការ។ សូមទាក់ទងអ្នកគ្រប់គ្រងប្រព័ន្ធ។',

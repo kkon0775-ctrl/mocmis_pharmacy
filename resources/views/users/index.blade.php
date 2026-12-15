@@ -74,10 +74,11 @@
 
                 <div class="sm:col-span-2">
                     <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">{{ __('ស្ថានភាព (Status)') }}</label>
-                    <select name="is_active" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none">
+                    <select name="status" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none">
                         <option value="">{{ __('ទាំងអស់ (All)') }}</option>
-                        <option value="1" {{ request('is_active') === '1' ? 'selected' : '' }}>សកម្ម (Active)</option>
-                        <option value="0" {{ request('is_active') === '0' ? 'selected' : '' }}>ផ្អាកដំណើរការ (Inactive)</option>
+                        <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>រង់ចាំការអនុម័ត (Pending Approval)</option>
+                        <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>សកម្ម (Active)</option>
+                        <option value="suspended" {{ request('status') === 'suspended' ? 'selected' : '' }}>ផ្អាកដំណើរការ (Suspended)</option>
                     </select>
                 </div>
 
@@ -85,7 +86,7 @@
                     <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-bold hover:bg-slate-800 transition-all flex items-center justify-center gap-1.5">
                         <span>{{ __('ច្រោះ') }}</span>
                     </button>
-                    @if(request()->anyFilled(['search', 'role', 'is_active']))
+                    @if(request()->anyFilled(['search', 'role', 'status', 'is_active']))
                     <a href="{{ route('users.index') }}" class="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 text-xs font-bold inline-flex items-center justify-center" title="សម្អាត">
                         <x-icon name="x" class="w-4 h-4" />
                     </a>
@@ -145,34 +146,88 @@
                                 </div>
                             </td>
                             <td class="py-3.5 px-4 text-center">
-                                @if($user->is_active)
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                        ● សកម្ម (Active)
+                                @php($accountStatus = $user->accountStatus())
+                                @if($accountStatus === \App\Models\User::ACCOUNT_ACTIVE)
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                        <x-icon name="circle-check" class="w-3.5 h-3.5" />
+                                        សកម្ម (Active)
+                                    </span>
+                                @elseif($accountStatus === \App\Models\User::ACCOUNT_SUSPENDED)
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                                        <x-icon name="user-x" class="w-3.5 h-3.5" />
+                                        ផ្អាកដំណើរការ (Suspended)
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/20">
-                                        ○ ផ្អាក (Inactive)
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                                        <x-icon name="clock" class="w-3.5 h-3.5" />
+                                        រង់ចាំការអនុម័ត (Pending Approval)
                                     </span>
                                 @endif
                             </td>
                             <td class="py-3.5 px-4 text-right">
-                                <div class="flex items-center justify-end gap-2">
-                                    @if($user->id !== auth()->id())
-                                    <form action="{{ route('users.toggle-active', $user) }}" method="POST">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all {{ $user->is_active ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20' : 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20' }}"
-                                                title="{{ $user->is_active ? 'ផ្អាកដំណើរការ' : 'បើកដំណើរការឡើងវិញ' }}">
-                                            {{ $user->is_active ? '⏸️ ផ្អាក' : '▶️ បើក' }}
-                                        </button>
-                                    </form>
-                                    @endif
+                                @php($isSelf = $user->id === auth()->id())
+                                @php($canManage = auth()->user()?->hasPermission('users.manage') ?? false)
+                                <div class="flex items-center justify-end gap-1">
+                                    @if($canManage)
+                                        @if($accountStatus === \App\Models\User::ACCOUNT_PENDING)
+                                            <form action="{{ route('users.approve', $user) }}" method="POST" class="inline" data-no-confirm data-single-submit>
+                                                @csrf
+                                                <button type="submit" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 active:scale-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                                                        title="អនុម័តគណនី (Approve Account)" aria-label="អនុម័តគណនី (Approve Account)">
+                                                    <x-icon name="shield-check" class="w-4 h-4" />
+                                                </button>
+                                            </form>
+                                        @elseif($accountStatus === \App\Models\User::ACCOUNT_ACTIVE)
+                                            @if(!$isSelf)
+                                            <form action="{{ route('users.suspend', $user) }}" method="POST" class="inline"
+                                                  data-swal-confirm data-swal-icon="warning"
+                                                  data-swal-title="Suspend Account?"
+                                                  data-swal-text="បញ្ជាក់ការផ្អាកគណនី «{{ $user->name }}»? អ្នកប្រើប្រាស់នេះនឹងមិនអាចចូលប្រើប្រាស់ប្រព័ន្ធបានទេ រហូតដល់អ្នកបើកឡើងវិញ។"
+                                                  data-swal-confirm-text="Yes, Suspend" data-swal-cancel-text="Cancel" data-swal-color="#d97706">
+                                                @csrf
+                                                <button type="submit" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 active:scale-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                                                        title="ផ្អាកគណនី (Suspend Account)" aria-label="ផ្អាកគណនី (Suspend Account)">
+                                                    <x-icon name="user-x" class="w-4 h-4" />
+                                                </button>
+                                            </form>
+                                            @endif
+                                        @else
+                                            <form action="{{ route('users.activate', $user) }}" method="POST" class="inline"
+                                                  data-swal-confirm data-swal-icon="question"
+                                                  data-swal-title="Activate Account?"
+                                                  data-swal-text="បញ្ជាក់ការបើកគណនី «{{ $user->name }}» ឡើងវិញ? អ្នកប្រើប្រាស់នេះនឹងអាចចូលប្រើប្រាស់ប្រព័ន្ធបានវិញ។"
+                                                  data-swal-confirm-text="Yes, Activate" data-swal-cancel-text="Cancel" data-swal-color="#059669">
+                                                @csrf
+                                                <button type="submit" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 active:scale-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                                                        title="បើកគណនីឡើងវិញ (Activate Account)" aria-label="បើកគណនីឡើងវិញ (Activate Account)">
+                                                    <x-icon name="user-check" class="w-4 h-4" />
+                                                </button>
+                                            </form>
+                                        @endif
 
-                                    <x-row-actions
-                                        :edit="route('users.edit', $user)"
-                                        :delete="$user->id !== auth()->id() ? route('users.destroy', $user) : null"
-                                        confirm="តើអ្នកប្រាកដថាចង់លុបគណនីនេះទេ?"
-                                    />
+                                        <a href="{{ route('users.show', $user) }}"
+                                           class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                                           title="មើលលម្អិត (View Details)" aria-label="មើលលម្អិត (View Details)">
+                                            <x-icon name="eye" class="w-4 h-4" />
+                                        </a>
+
+                                        <a href="{{ route('users.edit', $user) }}"
+                                           class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-500/10 active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-violet-500/40"
+                                           title="កែប្រែគណនី (Edit User)" aria-label="កែប្រែគណនី (Edit User)">
+                                            <x-icon name="user-pen" class="w-4 h-4" />
+                                        </a>
+
+                                        @if(!$isSelf)
+                                        <form action="{{ route('users.destroy', $user) }}" method="POST" class="inline" data-no-confirm>
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 active:scale-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                                                    title="លុបគណនី (Delete User)" aria-label="លុបគណនី (Delete User)">
+                                                <x-icon name="trash-2" class="w-4 h-4" />
+                                            </button>
+                                        </form>
+                                        @endif
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -195,4 +250,75 @@
         </div>
 
     </div>
+
+    <script>
+        (function () {
+            let confirmOpen = false;
+
+            // Confirmation dialog for account suspend and activate forms.
+            document.addEventListener('submit', function (e) {
+                const form = e.target;
+                if (!(form instanceof HTMLFormElement) || !form.matches('form[data-swal-confirm]')) {
+                    return;
+                }
+
+                if (form.dataset.confirmed === 'true') {
+                    return;
+                }
+
+                e.preventDefault();
+                e.stopImmediatePropagation();
+
+                if (confirmOpen) {
+                    return;
+                }
+
+                const submitConfirmed = function () {
+                    form.dataset.confirmed = 'true';
+                    form.querySelectorAll('button[type="submit"]').forEach(function (b) { b.disabled = true; });
+                    HTMLFormElement.prototype.submit.call(form);
+                };
+
+                if (typeof window.Swal?.fire !== 'function') {
+                    if (window.confirm((form.dataset.swalTitle || '') + '\n' + (form.dataset.swalText || ''))) {
+                        submitConfirmed();
+                    }
+                    return;
+                }
+
+                confirmOpen = true;
+                const theme = window.getSwalTheme ? window.getSwalTheme() : {};
+
+                window.Swal.fire({
+                    title: form.dataset.swalTitle,
+                    text: form.dataset.swalText,
+                    icon: form.dataset.swalIcon || 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: form.dataset.swalConfirmText || 'Yes',
+                    cancelButtonText: form.dataset.swalCancelText || 'Cancel',
+                    confirmButtonColor: form.dataset.swalColor || '#d97706',
+                    cancelButtonColor: '#64748b',
+                    reverseButtons: true,
+                    ...theme
+                }).then(function (result) {
+                    confirmOpen = false;
+                    if (result.isConfirmed) {
+                        submitConfirmed();
+                    }
+                }).catch(function () {
+                    confirmOpen = false;
+                });
+            }, true);
+
+            // Prevent duplicate submissions (double click on Approve).
+            document.addEventListener('submit', function (e) {
+                const form = e.target;
+                if (!(form instanceof HTMLFormElement) || !form.matches('form[data-single-submit]')) {
+                    return;
+                }
+
+                form.querySelectorAll('button[type="submit"]').forEach(function (b) { b.disabled = true; });
+            }, false);
+        })();
+    </script>
 </x-app-layout>

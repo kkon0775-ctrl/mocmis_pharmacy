@@ -98,6 +98,11 @@ class RegisteredUserController extends Controller
                 'department_id' => $request->department_id ?: null,
                 'password'     => Hash::make($request->password),
                 'is_active'    => false,
+                // A new account waits as Pending Approval until an administrator approves it.
+                'approved_at'  => null,
+                'approved_by'  => null,
+                'suspended_at' => null,
+                'approval_seen_at' => null,
             ]);
 
             $defaultRole = Role::where('name', 'pharmacy')->first()
