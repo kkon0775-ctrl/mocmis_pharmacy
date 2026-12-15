@@ -198,6 +198,9 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         ->middleware(['permission:medicines.view|reports.view', 'module.department:movements'])
         ->name('movements.index');
 
+    // Profile photo (served from the database)
+    Route::get('/users/{user}/photo', [ProfileController::class, 'photo'])->name('users.photo');
+
     // 15. គ្រប់គ្រងអ្នកប្រើប្រាស់ (User Management)
     Route::middleware('permission:users.manage')->group(function () {
         Route::patch('/users/{user}/department', [UserController::class, 'updateDepartment'])->name('users.department.update');

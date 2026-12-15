@@ -203,7 +203,7 @@ class RegisteredUserController extends Controller
         $photoPath = $request->file('profile_photo')->store('profile-photos', 'public');
 
         try {
-            $user = DB::transaction(function () use ($validated, $photoPath, $username, $email) {
+            $user = DB::transaction(function () use ($request, $validated, $photoPath, $username, $email) {
                 $user = User::create([
                     'name'          => $validated['name'],
                     'username'      => $username,
@@ -228,6 +228,8 @@ class RegisteredUserController extends Controller
                 if ($defaultRole) {
                     $user->roles()->attach($defaultRole->id);
                 }
+
+                User::storePhotoData($user->id, $request->file('profile_photo'));
 
                 AuditLog::log('REGISTER', 'Authentication', $user->id, null, [
                     'username' => $user->username,

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -46,11 +47,22 @@ class User extends Authenticatable
                 return;
             }
 
+            // Profile photos live in the database so they survive cold starts on Vercel.
+            if (!Schema::hasTable('user_profile_photos')) {
+                Schema::create('user_profile_photos', function (Blueprint $table): void {
+                    $table->unsignedBigInteger('user_id')->primary();
+                    $table->string('mime', 30);
+                    $table->longText('data');
+                    $table->timestamp('updated_at')->nullable();
+                });
+            }
+
             $existing = Schema::getColumnListing('users');
             $wanted = [
                 'gender', 'date_of_birth',
                 'approved_at', 'approved_by', 'suspended_at', 'approval_seen_at',
                 'department_id', 'department_approved_at', 'department_approved_by',
+                'profile_photo_stored_at',
             ];
             $missing = array_values(array_diff($wanted, $existing));
 
@@ -85,6 +97,9 @@ class User extends Authenticatable
                 }
                 if (in_array('department_approved_by', $missing, true)) {
                     $table->unsignedBigInteger('department_approved_by')->nullable();
+                }
+                if (in_array('profile_photo_stored_at', $missing, true)) {
+                    $table->timestamp('profile_photo_stored_at')->nullable();
                 }
             });
 
@@ -163,6 +178,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'date_of_birth' => 'date',
+            'profile_photo_stored_at' => 'datetime',
             'approved_at' => 'datetime',
             'suspended_at' => 'datetime',
             'approval_seen_at' => 'datetime',
@@ -411,8 +427,54 @@ class User extends Authenticatable
         };
     }
 
+    /**
+     * Save the photo bytes in the database. Serverless hosts (Vercel) do not
+     * keep uploaded files, so the database is the source of truth.
+     */
+    public static function storePhotoData(int $userId, UploadedFile $file): void
+    {
+        self::ensureAccountColumns();
+
+        $mime = $file->getMimeType();
+        if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return;
+        }
+
+        $bytes = file_get_contents($file->getRealPath());
+        if ($bytes === false) {
+            return;
+        }
+
+        DB::table('user_profile_photos')->updateOrInsert(
+            ['user_id' => $userId],
+            ['mime' => $mime, 'data' => base64_encode($bytes), 'updated_at' => now()]
+        );
+
+        DB::table('users')->where('id', $userId)->update(['profile_photo_stored_at' => now()]);
+    }
+
+    public static function clearPhotoData(int $userId): void
+    {
+        try {
+            if (Schema::hasTable('user_profile_photos')) {
+                DB::table('user_profile_photos')->where('user_id', $userId)->delete();
+            }
+
+            DB::table('users')->where('id', $userId)->update(['profile_photo_stored_at' => null]);
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     public function getProfilePhotoUrlAttribute(): string
     {
+        if ($this->profile_photo_stored_at !== null) {
+            return route('users.photo', [
+                'user' => $this->id,
+                'v' => $this->profile_photo_stored_at->timestamp,
+            ]);
+        }
+
         if ($this->profile_photo && Storage::disk('public')->exists($this->profile_photo)) {
             return asset('storage/' . $this->profile_photo);
         }

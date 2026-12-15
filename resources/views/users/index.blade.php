@@ -114,8 +114,13 @@
                         <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
                             <td class="py-3.5 px-4">
                                 <div class="flex items-center gap-3">
-                                    <img src="{{ $user->profile_photo_url }}" alt="{{ $user->name }}"
-                                         class="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700">
+                                    <div class="relative w-11 h-11 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-gradient-to-br from-slate-400 to-slate-600 flex items-center justify-center text-white font-bold text-sm">
+                                        <span class="select-none">{{ strtoupper(mb_substr(trim($user->name), 0, 1)) }}</span>
+                                        <img src="{{ $user->profile_photo_url }}" alt="{{ $user->name }}"
+                                             class="absolute inset-0 w-full h-full object-cover"
+                                             loading="lazy"
+                                             onerror="this.onerror=null;this.style.display='none';">
+                                    </div>
                                     <div>
                                         <div class="font-bold text-slate-900 dark:text-white text-sm">
                                             {{ $user->name }}

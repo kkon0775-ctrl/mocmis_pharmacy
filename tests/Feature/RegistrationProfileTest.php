@@ -433,6 +433,12 @@ class RegistrationProfileTest extends TestCase
 
         Storage::disk('public')->assertExists($user->profile_photo);
         Storage::disk('public')->assertMissing($oldPhoto);
+
+        // The photo must also be served from the database (needed on Vercel).
+        $this->assertNotNull($user->profile_photo_stored_at);
+        $this->actingAs($user)->get($user->profile_photo_url)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
     }
 
     public function test_a_user_cannot_change_their_role_department_status_or_permissions_through_the_profile(): void

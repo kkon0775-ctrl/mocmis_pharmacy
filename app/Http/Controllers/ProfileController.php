@@ -84,6 +84,10 @@ class ProfileController extends Controller
 
         $user->update($userData);
 
+        if ($newPhoto !== null) {
+            User::storePhotoData($user->id, $request->file('profile_photo'));
+        }
+
         if ($newPhoto !== null && $oldPhoto && $oldPhoto !== $newPhoto && Storage::disk('public')->exists($oldPhoto)) {
             Storage::disk('public')->delete($oldPhoto);
         }
@@ -125,9 +129,33 @@ class ProfileController extends Controller
         }
 
         $user->update(['profile_photo' => null]);
+        User::clearPhotoData($user->id);
 
         return redirect()->route('profile.show')
             ->with('success', 'បានលុបរូបថត Profile រួចរាល់!');
+    }
+
+    /**
+     * Serve a stored profile photo from the database.
+     */
+    public function photo(User $user)
+    {
+        $row = DB::table('user_profile_photos')->where('user_id', $user->id)->first();
+
+        if (!$row) {
+            return redirect(asset('images/default-avatar.png'));
+        }
+
+        $bytes = base64_decode($row->data, true);
+        if ($bytes === false) {
+            return redirect(asset('images/default-avatar.png'));
+        }
+
+        return response($bytes, 200, [
+            'Content-Type' => $row->mime,
+            'Content-Length' => strlen($bytes),
+            'Cache-Control' => 'private, max-age=604800',
+        ]);
     }
 
     public function updatePassword(Request $request)

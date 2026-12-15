@@ -98,6 +98,7 @@ class UserController extends Controller
             : null;
 
         $user = DB::transaction(function () use ($request, $isActive, $photoPath) {
+            // The photo bytes go to the database; the disk file is only a local copy.
             $user = User::create([
                 'name'          => $request->name,
                 'username'      => strtolower(trim($request->username)),
@@ -122,6 +123,10 @@ class UserController extends Controller
                 'username' => $user->username,
                 'roles'    => $user->roles->pluck('name')->toArray()
             ]);
+
+            if ($photoPath !== null) {
+                User::storePhotoData($user->id, $request->file('profile_photo'));
+            }
 
             return $user->fresh('roles');
         });
@@ -223,6 +228,9 @@ class UserController extends Controller
         $newPhoto = $request->hasFile('profile_photo')
             ? $request->file('profile_photo')->store('profile-photos', 'public')
             : null;
+        if ($newPhoto !== null) {
+            User::storePhotoData($user->id, $request->file('profile_photo'));
+        }
         [$updatedUser, $auditLogId] = DB::transaction(function () use ($request, $user, $wasActive, $newPhoto) {
             $isActive = $request->boolean('is_active');
             $userData = [
