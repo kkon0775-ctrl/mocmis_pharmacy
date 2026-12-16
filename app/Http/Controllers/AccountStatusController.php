@@ -46,6 +46,37 @@ class AccountStatusController extends Controller
         return $this->respond($user->accountStatus());
     }
 
+    /**
+     * Returns the status for the pending account that this browser session
+     * registered or tried to sign in with. It takes no identifier input, so
+     * the caller cannot use it to look up other accounts.
+     */
+    public function pending(Request $request): JsonResponse
+    {
+        $userId = $request->session()->get('pending_account_id');
+
+        if (!is_int($userId) && !is_numeric($userId)) {
+            return $this->respond('blocked');
+        }
+
+        $user = User::find((int) $userId);
+
+        if ($user === null) {
+            $request->session()->forget('pending_account_id');
+
+            return $this->respond('blocked');
+        }
+
+        $status = $user->accountStatus();
+
+        // The waiting check is done once the account is approved or suspended.
+        if ($status !== User::ACCOUNT_PENDING) {
+            $request->session()->forget('pending_account_id');
+        }
+
+        return $this->respond($status);
+    }
+
     private function respond(string $status): JsonResponse
     {
         return response()->json([

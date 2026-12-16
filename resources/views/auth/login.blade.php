@@ -323,6 +323,8 @@
     <script>
         function loginManager() {
             const statusUrl = '{{ route('account.status') }}';
+            const pendingStatusUrl = '{{ route('account.status.pending') }}';
+            const hasPendingAccount = {{ session()->has('pending_account_id') ? 'true' : 'false' }};
 
             return {
                 loginInput: '',
@@ -332,6 +334,9 @@
                 checkingStatus: false,
                 currentCheck: null,
                 statusTimer: null,
+                pendingTimer: null,
+                checkingPending: false,
+                pendingCheckActive: hasPendingAccount,
                 inputTimer: null,
                 lastStatus: null,
                 approvedShown: false,
@@ -347,7 +352,7 @@
                         this.approvedShown = false;
                         this.suspendedShown = false;
                         this.lastStatus = null;
-                        this.isPending = false;
+                        this.isPending = this.pendingCheckActive;
                         this.stopPolling();
                         startCheck();
                     });
@@ -355,6 +360,13 @@
 
                     if (this.loginInput.trim() !== '' && this.passwordInput !== '') {
                         startCheck();
+                    }
+
+                    // A user who just registered or tried to sign in waits on this
+                    // page. Keep checking so the approval alert shows by itself.
+                    if (hasPendingAccount) {
+                        this.isPending = true;
+                        this.pollPendingStatus();
                     }
                 },
 
@@ -365,7 +377,7 @@
                     // Nothing to check until an identifier and password are entered.
                     if (login === '' || password === '') {
                         this.stopPolling();
-                        this.isPending = false;
+                        this.isPending = this.pendingCheckActive;
                         return;
                     }
 
@@ -457,6 +469,70 @@
                     this.statusTimer = null;
                 },
 
+                pollPendingStatus(intervalMs = 5000) {
+                    if (!this.pendingCheckActive || this.checkingPending) {
+                        return;
+                    }
+
+                    this.checkingPending = true;
+
+                    fetch(pendingStatusUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                        },
+                        credentials: 'same-origin'
+                    })
+                        .then((response) => {
+                            if (!response.ok) {
+                                throw new Error('pending status response ' + response.status);
+                            }
+
+                            return response.json();
+                        })
+                        .then((data) => {
+                            this.checkingPending = false;
+
+                            if (data.status === 'pending') {
+                                this.lastStatus = 'pending';
+                                this.isPending = true;
+                                this.schedulePendingCheck(intervalMs);
+                                return;
+                            }
+
+                            this.pendingCheckActive = false;
+                            this.stopPendingPolling();
+                            this.isPending = false;
+
+                            if (data.status === 'active') {
+                                this.showApproved();
+                                return;
+                            }
+
+                            if (data.status === 'suspended') {
+                                this.showSuspended();
+                            }
+                        })
+                        .catch(() => {
+                            // Network or server error: try again later.
+                            this.checkingPending = false;
+                            this.schedulePendingCheck(intervalMs);
+                        });
+                },
+
+                schedulePendingCheck(intervalMs) {
+                    window.clearTimeout(this.pendingTimer);
+                    this.pendingTimer = window.setTimeout(() => this.pollPendingStatus(intervalMs), intervalMs);
+                },
+
+                stopPendingPolling() {
+                    window.clearTimeout(this.pendingTimer);
+                    this.pendingTimer = null;
+                },
+
                 showApproved() {
                     if (this.approvedShown || window.Swal === undefined) {
                         return;
@@ -464,6 +540,7 @@
 
                     this.approvedShown = true;
                     this.stopPolling();
+                    this.stopPendingPolling();
 
                     window.Swal.fire({
                         icon: 'success',
@@ -474,6 +551,7 @@
                     }).then((result) => {
                         if (result.isConfirmed) {
                             this.stopPolling();
+                            this.stopPendingPolling();
                             document.getElementById('login')?.focus();
                         }
                     });
@@ -486,6 +564,7 @@
 
                     this.suspendedShown = true;
                     this.stopPolling();
+                    this.stopPendingPolling();
 
                     window.Swal.fire({
                         icon: 'warning',

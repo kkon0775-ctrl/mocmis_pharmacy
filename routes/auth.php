@@ -24,6 +24,13 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:60,1')
         ->name('account.status');
 
+    // Account status for the pending account created or checked in this
+    // browser session. It takes no identifier input, so it cannot be used to
+    // look up another account. 60 checks per minute per IP.
+    Route::post('account-status/pending', [AccountStatusController::class, 'pending'])
+        ->middleware('throttle:60,1')
+        ->name('account.status.pending');
+
     // Register Routes
     Route::get('register', [RegisteredUserController::class, 'create'])
         ->name('register');

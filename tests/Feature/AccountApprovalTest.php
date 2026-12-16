@@ -123,6 +123,7 @@ class AccountApprovalTest extends TestCase
         $response->assertSessionHas('info', AuthenticatedSessionController::PENDING_APPROVAL_MESSAGE);
 
         $user = User::where('email', 'new.staff@omcmis.gov.kh')->firstOrFail();
+        $response->assertSessionHas('pending_account_id', $user->id);
 
         $this->assertFalse((bool) $user->is_active);
         $this->assertNull($user->approved_at);
@@ -666,5 +667,74 @@ class AccountApprovalTest extends TestCase
         $this->post(route('account.status'), [])->assertStatus(422);
         $this->post(route('account.status'), ['login' => '   '])->assertStatus(422);
         $this->post(route('account.status'), ['login' => str_repeat('x', 300)])->assertStatus(422);
+    }
+
+    public function test_a_pending_browser_session_gets_the_approval_status_without_typing_again(): void
+    {
+        $pending = $this->pendingUser('session.pending');
+
+        // The waiting browser session sees the pending status and keeps polling.
+        $this->withSession(['pending_account_id' => $pending->id])
+            ->post(route('account.status.pending'))
+            ->assertOk()
+            ->assertJsonPath('status', 'pending')
+            ->assertJsonPath('pending', true);
+
+        // The administrator approves the account.
+        $admin = $this->adminUser();
+        $this->actingAs($admin)->post(route('users.approve', $pending));
+        auth()->logout();
+
+        // The same browser session now sees the approved status and stops polling.
+        $this->withSession(['pending_account_id' => $pending->id])
+            ->post(route('account.status.pending'))
+            ->assertOk()
+            ->assertJsonPath('status', 'active')
+            ->assertJsonPath('approved', true)
+            ->assertSessionMissing('pending_account_id');
+
+        // With no pending account in the session the answer is the generic blocked reply.
+        $this->post(route('account.status.pending'))
+            ->assertOk()
+            ->assertJsonPath('status', 'blocked');
+    }
+
+    public function test_the_pending_status_endpoint_cannot_look_up_other_accounts(): void
+    {
+        $other = $this->pendingUser('someone.else');
+
+        // No pending account in the session: nothing is returned.
+        $this->post(route('account.status.pending'))
+            ->assertOk()
+            ->assertJsonPath('status', 'blocked');
+
+        // A login identifier in the body is ignored, so it cannot confirm an account.
+        $answer = $this->post(route('account.status.pending'), [
+            'login' => $other->username,
+            'password' => self::PASSWORD,
+        ]);
+
+        $answer->assertOk()->assertJsonPath('status', 'blocked');
+        $this->assertStringNotContainsString('someone.else', $answer->getContent());
+
+        foreach (['password', 'remember_token', 'email', 'username', 'name', 'approved_by', 'suspended_at'] as $key) {
+            $this->assertArrayNotHasKey($key, $answer->json());
+        }
+    }
+
+    public function test_trying_to_sign_in_while_pending_keeps_the_waiting_check_active(): void
+    {
+        $user = $this->pendingUser('waiting.staff');
+
+        $this->post(route('login'), [
+            'login' => $user->username,
+            'password' => self::PASSWORD,
+        ])->assertRedirect();
+
+        $this->assertSame($user->id, session('pending_account_id'));
+
+        $this->post(route('account.status.pending'))
+            ->assertOk()
+            ->assertJsonPath('status', 'pending');
     }
 }

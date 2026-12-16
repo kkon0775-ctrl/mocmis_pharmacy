@@ -99,6 +99,9 @@ class AuthenticatedSessionController extends Controller
             RateLimiter::hit($throttleKey, 60);
 
             if ($user->isPendingApproval()) {
+                // The login page keeps checking this account until it is approved.
+                $request->session()->put('pending_account_id', $user->id);
+
                 return back()->withSwal('account_pending', self::PENDING_APPROVAL_MESSAGE)
                     ->withErrors(['login' => self::PENDING_APPROVAL_MESSAGE])
                     ->withInput(['login' => $request->input('login')])
@@ -114,6 +117,7 @@ class AuthenticatedSessionController extends Controller
         Auth::login($user, $request->boolean('remember'));
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
+        $request->session()->forget('pending_account_id');
         $request->session()->put([
             'session_auth_user_id' => auth()->id(),
             'session_password_hash' => EnsureUserIsActive::passwordSessionToken(auth()->user()->password),

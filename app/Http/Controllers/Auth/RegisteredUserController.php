@@ -254,6 +254,9 @@ class RegisteredUserController extends Controller
             $user->roles->pluck('name')->all()
         );
 
+        // The login page uses this to wait for approval and show the approval alert.
+        $request->session()->put('pending_account_id', $user->id);
+
         return redirect()->route('login')
             ->with('info', 'គណនីរបស់អ្នកត្រូវបានបង្កើត និងកំពុងរង់ចាំការអនុម័តបើកដំណើរការពីអ្នកគ្រប់គ្រងប្រព័ន្ធ (Administrator)។');
     }
