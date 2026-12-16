@@ -39,6 +39,15 @@ class ProfileController extends Controller
     }
 
     /**
+     * Personal settings for the sign-in user: language and theme.
+     * System-wide settings stay in SettingController behind settings.manage.
+     */
+    public function settings()
+    {
+        return view('profile.settings');
+    }
+
+    /**
      * A user can change only their own personal data.
      * Role, department, account status and permissions are never accepted here.
      */

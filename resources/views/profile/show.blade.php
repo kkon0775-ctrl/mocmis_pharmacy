@@ -233,7 +233,7 @@
             </div>
 
             <!-- Password Change Form -->
-            <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-6 shadow-sm space-y-5">
+            <div id="password" class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-6 shadow-sm space-y-5">
                 <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
                     <h4 class="font-bold text-base text-slate-900 dark:text-white">ប្តូរពាក្យសម្ងាត់ (Change Password)</h4>
                     <p class="text-xs text-slate-500">ដើម្បីសុវត្ថិភាព សូមប្រើប្រាស់ពាក្យសម្ងាត់ខ្លាំង</p>
