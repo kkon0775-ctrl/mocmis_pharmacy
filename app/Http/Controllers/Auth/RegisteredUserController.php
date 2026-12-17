@@ -204,6 +204,12 @@ class RegisteredUserController extends Controller
             'department_id.exists'   => 'ផ្នែកដែលបានជ្រើសរើសមិនមានក្នុងប្រព័ន្ធទេ',
             'password.required'      => 'សូមបញ្ចូលពាក្យសម្ងាត់',
             'password.confirmed'     => 'ការបញ្ជាក់ពាក្យសម្ងាត់មិនត្រូវគ្នាឡើយ',
+            'password.min'           => 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច 10 តួអក្សរ។',
+            'password.letters'       => 'ពាក្យសម្ងាត់ត្រូវមានអក្សរយ៉ាងតិចមួយ។',
+            'password.mixed'         => 'ពាក្យសម្ងាត់ត្រូវមានអក្សរធំ និងអក្សរតូចយ៉ាងតិចមួយ។',
+            'password.numbers'       => 'ពាក្យសម្ងាត់ត្រូវមានលេខយ៉ាងតិចមួយ។',
+            'password.symbols'       => 'ពាក្យសម្ងាត់ត្រូវមានសញ្ញាពិសេសយ៉ាងតិចមួយ (ឧ. @, #, !)។',
+            'password.uncompromised' => 'ពាក្យសម្ងាត់នេះលេចធ្លោរួចហើយ។ សូមជ្រើសរើសពាក្យសម្ងាត់ផ្សេង។',
         ]));
 
         // Build the complete address on the server with the fixed domain.
