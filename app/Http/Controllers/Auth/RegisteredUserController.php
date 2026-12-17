@@ -189,7 +189,7 @@ class RegisteredUserController extends Controller
             'department_id' => $departmentsAvailable
                 ? ['required', 'integer', Rule::exists('departments', 'id')->where('is_active', true)]
                 : ['nullable'],
-            'password'      => ['required', 'confirmed', Rules\Password::defaults()],
+            'password'      => ['required', 'confirmed', Rules\Password::min(8)->max(15)->mixedCase()->numbers()->symbols()],
         ], array_merge(self::profileMessages(), [
             'name.required'          => 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នក',
             'employee_id.required'   => 'សូមបញ្ចូលលេខសម្គាល់បុគ្គលិក (Employee ID)។',
@@ -204,11 +204,12 @@ class RegisteredUserController extends Controller
             'department_id.exists'   => 'ផ្នែកដែលបានជ្រើសរើសមិនមានក្នុងប្រព័ន្ធទេ',
             'password.required'      => 'សូមបញ្ចូលពាក្យសម្ងាត់',
             'password.confirmed'     => 'ការបញ្ជាក់ពាក្យសម្ងាត់មិនត្រូវគ្នាឡើយ',
-            'password.min'           => 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច 10 តួអក្សរ។',
+            'password.min'           => 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច 8 តួអក្សរ។',
+            'password.max'           => 'ពាក្យសម្ងាត់មិនត្រូវលើសពី 15 តួអក្សរឡើយ។',
             'password.letters'       => 'ពាក្យសម្ងាត់ត្រូវមានអក្សរយ៉ាងតិចមួយ។',
-            'password.mixed'         => 'ពាក្យសម្ងាត់ត្រូវមានអក្សរធំ និងអក្សរតូចយ៉ាងតិចមួយ។',
-            'password.numbers'       => 'ពាក្យសម្ងាត់ត្រូវមានលេខយ៉ាងតិចមួយ។',
-            'password.symbols'       => 'ពាក្យសម្ងាត់ត្រូវមានសញ្ញាពិសេសយ៉ាងតិចមួយ (ឧ. @, #, !)។',
+            'password.mixed'         => 'ពាក្យសម្ងាត់ត្រូវមានអក្សរធំ (A–Z) និងអក្សរតូច (a–z) យ៉ាងតិចមួយ។',
+            'password.numbers'       => 'ពាក្យសម្ងាត់ត្រូវមានលេខយ៉ាងតិចមួយ (0–9)។',
+            'password.symbols'       => 'ពាក្យសម្ងាត់ត្រូវមានសញ្ញាពិសេសយ៉ាងតិចមួយ (ឧ. @, #, !, $, %)។',
             'password.uncompromised' => 'ពាក្យសម្ងាត់នេះលេចធ្លោរួចហើយ។ សូមជ្រើសរើសពាក្យសម្ងាត់ផ្សេង។',
         ]));
 

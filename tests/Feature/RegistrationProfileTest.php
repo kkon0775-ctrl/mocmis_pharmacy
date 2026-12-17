@@ -320,6 +320,52 @@ class RegistrationProfileTest extends TestCase
         ]);
     }
 
+    public function test_registration_enforces_the_exact_password_rules(): void
+    {
+        $this->role('pharmacy');
+
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('លក្ខខណ្ឌពាក្យសម្ងាត់')
+            ->assertSee('pwCount')
+            ->assertSee('matchState');
+
+        // Each bad password fails one rule: min 8, max 15, upper, lower, number, special.
+        foreach ([
+            'Ab1@xyz',          // 7 characters, too short
+            'Abcdefgh12345@xy', // 16 characters, too long
+            'abcdefgh1@',       // no uppercase letter
+            'ABCDEFGH1@',       // no lowercase letter
+            'Abcdefgh@',        // no number
+            'Abcdefgh12',       // no special character
+        ] as $bad) {
+            $this->post(route('register'), $this->validRegistration([
+                'password' => $bad,
+                'password_confirmation' => $bad,
+            ]))->assertSessionHasErrors('password');
+        }
+
+        $this->assertDatabaseMissing('users', ['email' => 'sok.chanta@omcmis.gov.kh']);
+
+        // 8 characters is the shortest allowed password.
+        $this->post(route('register'), $this->validRegistration([
+            'password' => 'Ab1@efgh',
+            'password_confirmation' => 'Ab1@efgh',
+        ]))->assertSessionHasNoErrors();
+
+        // 15 characters is the longest allowed password.
+        $this->post(route('register'), $this->validRegistration([
+            'employee_id' => 'OMH-000015',
+            'email_local' => 'sok.fifteen',
+            'username' => 'sok.fifteen',
+            'password' => 'Abcdefgh1234@xy',
+            'password_confirmation' => 'Abcdefgh1234@xy',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('users', ['email' => 'sok.chanta@omcmis.gov.kh', 'is_active' => false]);
+        $this->assertDatabaseHas('users', ['email' => 'sok.fifteen@omcmis.gov.kh', 'is_active' => false]);
+    }
+
     public function test_email_uses_the_fixed_omcmis_domain_and_rejects_other_domains(): void
     {
         $this->role('pharmacy');
