@@ -139,8 +139,8 @@
                     @enderror
                 </div>
 
-                <!-- Employee ID & Job Position -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Employee ID -->
+                <div>
                     <div>
                         <label for="employee_id" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
                             {{ __('លេខសម្គាល់បុគ្គលិក (Employee ID)') }} <span class="text-rose-500">*</span>
@@ -161,25 +161,6 @@
                             {{ __('ទម្រង់ OMH-000001។ លេខនេះត្រូវតែមិនជាន់គ្នាជាមួយបុគ្គលិកផ្សេង។') }}
                         </p>
                         @error('employee_id')
-                            <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label for="job_title" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                            {{ __('មុខតំណែង (Job Position)') }} <span class="text-rose-500">*</span>
-                        </label>
-                        <input
-                            id="job_title"
-                            type="text"
-                            name="job_title"
-                            value="{{ old('job_title') }}"
-                            required
-                            maxlength="100"
-                            placeholder="{{ __('ឧ. អ្នកឱសថស្ថាន') }}"
-                            class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs @error('job_title') border-rose-500 @enderror"
-                        >
-                        @error('job_title')
                             <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
                         @enderror
                     </div>

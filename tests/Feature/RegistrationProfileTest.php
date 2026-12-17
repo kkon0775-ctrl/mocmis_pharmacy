@@ -98,7 +98,6 @@ class RegistrationProfileTest extends TestCase
             'profile_photo' => UploadedFile::fake()->image('face.jpg', 300, 300),
             'name' => 'Sok Chanta',
             'employee_id' => 'OMH-000001',
-            'job_title' => 'Pharmacy Officer',
             'gender' => 'male',
             'date_of_birth' => '1995-04-12',
             'phone_number' => '012345678',
@@ -121,7 +120,7 @@ class RegistrationProfileTest extends TestCase
             ->assertOk()
             ->assertSee('name="username"', false)
             ->assertSee('name="employee_id"', false)
-            ->assertSee('name="job_title"', false)
+            ->assertDontSee('name="job_title"', false)
             ->assertSee('name="email_local"', false)
             ->assertSee('@omcmis.gov.kh');
 
@@ -136,7 +135,6 @@ class RegistrationProfileTest extends TestCase
         $this->assertSame('sok.chanta@omcmis.gov.kh', $user->email);
         $this->assertSame('sok.chanta', $user->username);
         $this->assertSame('OMH-000001', $user->employee_id);
-        $this->assertSame('Pharmacy Officer', $user->job_title);
         $this->assertSame('male', $user->gender);
         $this->assertSame('1995-04-12', $user->date_of_birth?->toDateString());
         $this->assertSame('012345678', $user->phone_number);
@@ -291,11 +289,6 @@ class RegistrationProfileTest extends TestCase
             $this->post(route('register'), $this->validRegistration(['employee_id' => $bad]))
                 ->assertSessionHasErrors('employee_id');
         }
-
-        // Job Position is required.
-        $payload = $this->validRegistration();
-        unset($payload['job_title']);
-        $this->post(route('register'), $payload)->assertSessionHasErrors('job_title');
 
         // Username is required and unique.
         $payload = $this->validRegistration();

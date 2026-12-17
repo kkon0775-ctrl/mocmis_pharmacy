@@ -175,14 +175,12 @@ class RegisteredUserController extends Controller
             'email_local' => self::normalizeEmailLocal((string) $request->input('email_local')),
             'username'    => mb_strtolower(trim((string) $request->input('username'))),
             'employee_id' => User::normalizeEmployeeId((string) $request->input('employee_id')),
-            'job_title'   => trim((string) $request->input('job_title')),
         ]);
 
         $validated = $request->validate([
             'profile_photo' => self::photoRules(true),
             'name'          => ['required', 'string', 'max:255'],
             'employee_id'   => ['required', 'string', 'max:20', 'regex:' . User::EMPLOYEE_ID_REGEX, 'unique:users,employee_id'],
-            'job_title'     => ['required', 'string', 'max:100'],
             'gender'        => ['required', Rule::in(User::GENDERS)],
             'date_of_birth' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01'],
             'phone_number'  => ['required', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{6,30}$/'],
@@ -197,8 +195,6 @@ class RegisteredUserController extends Controller
             'employee_id.required'   => 'សូមបញ្ចូលលេខសម្គាល់បុគ្គលិក (Employee ID)។',
             'employee_id.regex'      => 'លេខសម្គាល់បុគ្គលិកត្រូវមានទម្រង់ OMH-000001។',
             'employee_id.unique'     => 'លេខសម្គាល់បុគ្គលិកនេះត្រូវបានប្រើប្រាស់រួចហើយ។',
-            'job_title.required'     => 'សូមបញ្ចូលមុខតំណែង (Job Position)។',
-            'job_title.max'          => 'មុខតំណែងមិនត្រូវលើសពី 100 តួអក្សរឡើយ។',
             'username.required'      => 'សូមបញ្ចូលឈ្មោះគណនី (Username)។',
             'username.min'           => 'ឈ្មោះគណនីត្រូវមានយ៉ាងតិច 3 តួអក្សរ។',
             'username.max'           => 'ឈ្មោះគណនីមិនត្រូវលើសពី 50 តួអក្សរឡើយ។',
@@ -222,7 +218,6 @@ class RegisteredUserController extends Controller
             $user = DB::transaction(function () use ($request, $validated, $photoPath, $username, $email) {
                 $user = User::create([
                     'employee_id'   => $validated['employee_id'],
-                    'job_title'     => $validated['job_title'],
                     'name'          => $validated['name'],
                     'username'      => $username,
                     'email'         => $email,
@@ -251,7 +246,6 @@ class RegisteredUserController extends Controller
 
                 AuditLog::log('REGISTER', 'Authentication', $user->id, null, [
                     'employee_id' => $user->employee_id,
-                    'job_title'   => $user->job_title,
                     'username' => $user->username,
                     'email'    => $user->email,
                     'gender'   => $user->gender,
