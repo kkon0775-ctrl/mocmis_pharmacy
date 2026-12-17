@@ -201,6 +201,8 @@
                             pattern="[a-z0-9]+([._-][a-z0-9]+)*"
                             autocomplete="off"
                             inputmode="email"
+                            onkeydown="if (event.key === '@' || (event.key === '2' && event.shiftKey)) { event.preventDefault(); }"
+                            oninput="const at = this.value.indexOf('@'); if (at >= 0) { this.value = this.value.slice(0, at); } this.value = this.value.toLowerCase().replace(/[^a-z0-9._-]/g, '');"
                             placeholder="name"
                             title="{{ __('ឈ្មោះអ៊ីមែល: អក្សរឡាតាំងតូច លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ') }}"
                             class="flex-1 min-w-0 px-4 py-2.5 text-sm font-mono bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-l-xl border-r-0 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs @error('email_local') border-rose-500 @enderror"

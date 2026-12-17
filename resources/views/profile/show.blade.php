@@ -151,6 +151,8 @@
                         <div class="flex w-full">
                             <input id="profile_email_local" type="text" name="email_local" value="{{ old('email_local', $emailLocalDefault) }}" required
                                    maxlength="64" pattern="[a-z0-9]+([._-][a-z0-9]+)*" autocomplete="off" inputmode="email" placeholder="name"
+                                   onkeydown="if (event.key === '@' || (event.key === '2' && event.shiftKey)) { event.preventDefault(); }"
+                                   oninput="const at = this.value.indexOf('@'); if (at >= 0) { this.value = this.value.slice(0, at); } this.value = this.value.toLowerCase().replace(/[^a-z0-9._-]/g, '');"
                                    class="flex-1 min-w-0 px-3.5 py-2 rounded-l-xl border border-slate-200 dark:border-slate-700 border-r-0 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none @error('email_local') border-rose-500 @enderror">
                             <span class="inline-flex items-center px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-sm font-mono font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-r-xl select-none whitespace-nowrap shrink-0" aria-readonly="true">
                                 {{ '@omcmis.gov.kh' }}
