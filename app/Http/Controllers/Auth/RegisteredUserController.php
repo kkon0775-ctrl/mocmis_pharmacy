@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Throwable;
@@ -141,10 +140,12 @@ class RegisteredUserController extends Controller
      */
     public function create()
     {
+        User::ensureAccountColumns();
         Department::ensureReady();
 
         return view('auth.register', [
             'departments' => $this->availableDepartments(),
+            'suggestedEmployeeId' => User::nextEmployeeId(),
         ]);
     }
 
@@ -172,21 +173,37 @@ class RegisteredUserController extends Controller
 
         $request->merge([
             'email_local' => self::normalizeEmailLocal((string) $request->input('email_local')),
+            'username'    => mb_strtolower(trim((string) $request->input('username'))),
+            'employee_id' => User::normalizeEmployeeId((string) $request->input('employee_id')),
+            'job_title'   => trim((string) $request->input('job_title')),
         ]);
 
         $validated = $request->validate([
             'profile_photo' => self::photoRules(true),
             'name'          => ['required', 'string', 'max:255'],
+            'employee_id'   => ['required', 'string', 'max:20', 'regex:' . User::EMPLOYEE_ID_REGEX, 'unique:users,employee_id'],
+            'job_title'     => ['required', 'string', 'max:100'],
             'gender'        => ['required', Rule::in(User::GENDERS)],
             'date_of_birth' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01'],
             'phone_number'  => ['required', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{6,30}$/'],
             'email_local'   => self::emailLocalRules(),
+            'username'      => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9][a-z0-9._-]{2,49}$/', 'unique:users,username'],
             'department_id' => $departmentsAvailable
                 ? ['required', 'integer', Rule::exists('departments', 'id')->where('is_active', true)]
                 : ['nullable'],
             'password'      => ['required', 'confirmed', Rules\Password::defaults()],
         ], array_merge(self::profileMessages(), [
             'name.required'          => 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នក',
+            'employee_id.required'   => 'សូមបញ្ចូលលេខសម្គាល់បុគ្គលិក (Employee ID)។',
+            'employee_id.regex'      => 'លេខសម្គាល់បុគ្គលិកត្រូវមានទម្រង់ OMH-000001។',
+            'employee_id.unique'     => 'លេខសម្គាល់បុគ្គលិកនេះត្រូវបានប្រើប្រាស់រួចហើយ។',
+            'job_title.required'     => 'សូមបញ្ចូលមុខតំណែង (Job Position)។',
+            'job_title.max'          => 'មុខតំណែងមិនត្រូវលើសពី 100 តួអក្សរឡើយ។',
+            'username.required'      => 'សូមបញ្ចូលឈ្មោះគណនី (Username)។',
+            'username.min'           => 'ឈ្មោះគណនីត្រូវមានយ៉ាងតិច 3 តួអក្សរ។',
+            'username.max'           => 'ឈ្មោះគណនីមិនត្រូវលើសពី 50 តួអក្សរឡើយ។',
+            'username.regex'         => 'ឈ្មោះគណនីអាចមានតែអក្សរឡាតាំងតូច លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ ហើយត្រូវចាប់ផ្តើមដោយអក្សរ ឬលេខ។',
+            'username.unique'        => 'ឈ្មោះគណនីនេះត្រូវបានប្រើប្រាស់រួចហើយ។',
             'department_id.required' => 'សូមជ្រើសរើសផ្នែករបស់អ្នក',
             'department_id.exists'   => 'ផ្នែកដែលបានជ្រើសរើសមិនមានក្នុងប្រព័ន្ធទេ',
             'password.required'      => 'សូមបញ្ចូលពាក្យសម្ងាត់',
@@ -196,8 +213,7 @@ class RegisteredUserController extends Controller
         // Build the complete address on the server with the fixed domain.
         $email = self::buildEmail($validated['email_local']);
 
-        // Username is not asked on the form. Build it from the email and keep it unique.
-        $username = $this->generateUsername($email);
+        $username = $validated['username'];
 
         // The stored filename is random and never comes from the uploaded file name.
         $photoPath = $request->file('profile_photo')->store('profile-photos', 'public');
@@ -205,6 +221,8 @@ class RegisteredUserController extends Controller
         try {
             $user = DB::transaction(function () use ($request, $validated, $photoPath, $username, $email) {
                 $user = User::create([
+                    'employee_id'   => $validated['employee_id'],
+                    'job_title'     => $validated['job_title'],
                     'name'          => $validated['name'],
                     'username'      => $username,
                     'email'         => $email,
@@ -232,6 +250,8 @@ class RegisteredUserController extends Controller
                 User::storePhotoData($user->id, $request->file('profile_photo'));
 
                 AuditLog::log('REGISTER', 'Authentication', $user->id, null, [
+                    'employee_id' => $user->employee_id,
+                    'job_title'   => $user->job_title,
                     'username' => $user->username,
                     'email'    => $user->email,
                     'gender'   => $user->gender,
@@ -259,30 +279,5 @@ class RegisteredUserController extends Controller
 
         return redirect()->route('login')
             ->with('info', 'គណនីរបស់អ្នកត្រូវបានបង្កើត និងកំពុងរង់ចាំការអនុម័តបើកដំណើរការពីអ្នកគ្រប់គ្រងប្រព័ន្ធ (Administrator)។');
-    }
-
-    /**
-     * Build a unique username from the email address, for example sok.chanta.
-     */
-    private function generateUsername(string $email): string
-    {
-        $base = Str::lower(Str::before($email, '@'));
-        $base = (string) preg_replace('/[^a-z0-9_.-]+/', '.', $base);
-        $base = trim($base, '.-_');
-        $base = substr($base, 0, 40);
-
-        if ($base === '') {
-            $base = 'user';
-        }
-
-        $candidate = $base;
-        $suffix = 2;
-
-        while (User::where('username', $candidate)->exists()) {
-            $candidate = $base . '_' . $suffix;
-            $suffix++;
-        }
-
-        return $candidate;
     }
 }

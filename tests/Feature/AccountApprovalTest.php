@@ -110,10 +110,13 @@ class AccountApprovalTest extends TestCase
         $response = $this->post(route('register'), [
             'profile_photo' => UploadedFile::fake()->image('face.jpg', 300, 300),
             'name' => 'New Staff',
+            'employee_id' => 'OMH-000501',
+            'job_title' => 'Pharmacy Assistant',
             'gender' => 'female',
             'date_of_birth' => '1996-02-10',
             'phone_number' => '012345678',
             'email_local' => 'new.staff',
+            'username' => 'new.staff',
             'department_id' => $department->id,
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,

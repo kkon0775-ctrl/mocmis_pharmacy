@@ -33,7 +33,10 @@
                      class="w-20 h-20 rounded-2xl object-cover border border-slate-200 dark:border-slate-700">
                 <div class="flex-1 min-w-0">
                     <div class="font-black text-lg text-slate-900 dark:text-white truncate">{{ $user->name }}</div>
-                    <div class="text-xs font-mono text-slate-500 dark:text-slate-400">#OMH-{{ str_pad($user->id, 4, '0', STR_PAD_LEFT) }} · {{ $user->username }}</div>
+                    <div class="text-xs font-mono text-slate-500 dark:text-slate-400">{{ $user->employee_id_label }} · {{ $user->username }}</div>
+                    @if($user->job_title)
+                        <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ $user->job_title }}</div>
+                    @endif
                 </div>
 
                 @php($accountStatus = $user->accountStatus())
@@ -63,6 +66,14 @@
                 <div>
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('ឈ្មោះពេញ (Full Name)') }}</dt>
                     <dd class="font-semibold text-slate-900 dark:text-white mt-0.5">{{ $user->name }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('លេខសម្គាល់បុគ្គលិក (Employee ID)') }}</dt>
+                    <dd class="font-mono font-semibold text-slate-900 dark:text-white mt-0.5">{{ $user->employee_id_label }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('មុខតំណែង (Job Position)') }}</dt>
+                    <dd class="text-slate-800 dark:text-slate-200 mt-0.5">{{ $user->job_title ?? '-' }}</dd>
                 </div>
                 <div>
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('ឈ្មោះគណនី (Username)') }}</dt>

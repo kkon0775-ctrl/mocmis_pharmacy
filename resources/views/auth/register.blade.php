@@ -33,7 +33,7 @@
 </head>
 
 <body class="bg-slate-50 dark:bg-slate-950 font-sans antialiased text-slate-800 dark:text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white relative overflow-x-hidden transition-colors duration-200"
-      x-data="{ showPass: false, showConfirm: false, dept: '{{ old('department_id') }}', photoPreview: null, photoName: '', previewPhoto(event) { const file = event.target.files[0]; if (!file) { this.photoPreview = null; this.photoName = ''; return; } this.photoName = file.name; const reader = new FileReader(); reader.onload = e => { this.photoPreview = e.target.result; }; reader.readAsDataURL(file); } }">
+      x-data="{ showPass: false, showConfirm: false, dept: '{{ old('department_id') }}', photoPreview: null, photoName: '', previewPhoto(event) { const input = event.target; const file = input.files[0]; if (!file) { this.photoPreview = null; this.photoName = ''; return; } const allowed = ['image/jpeg', 'image/png', 'image/webp']; if (!allowed.includes(file.type)) { input.value = ''; this.photoPreview = null; this.photoName = ''; this.photoError('Invalid File Type', 'រូបថត Profile ត្រូវតែជា JPG, JPEG, PNG ឬ WEBP ប៉ុណ្ណោះ។'); return; } if (file.size > 2 * 1024 * 1024) { input.value = ''; this.photoPreview = null; this.photoName = ''; this.photoError('File Too Large', 'រូបថត Profile មិនត្រូវលើសពី 2 MB ឡើយ។'); return; } this.photoName = file.name; const reader = new FileReader(); reader.onload = e => { this.photoPreview = e.target.result; }; reader.readAsDataURL(file); }, photoError(title, text) { if (window.Swal?.fire) { window.Swal.fire({ icon: 'error', title: title, text: text, confirmButtonColor: '#e11d48' }); } else { alert(text); } } }">
 
     <!-- Ambient Subtle Background Glows -->
     <div class="fixed top-0 left-0 w-120 h-120 bg-blue-500/10 dark:bg-blue-500/15 rounded-full blur-[140px] pointer-events-none"></div>
@@ -80,7 +80,8 @@
             @endif
 
             <!-- Register Form -->
-            <form method="POST" action="{{ route('register') }}" enctype="multipart/form-data" class="space-y-4">
+            <form method="POST" action="{{ route('register') }}" enctype="multipart/form-data" class="space-y-4"
+                  onsubmit="const b=this.querySelector('button[type=submit]'); if(b){b.disabled=true; b.classList.add('opacity-60');}">
                 @csrf
 
                 <!-- Profile Photo (required) -->
@@ -138,6 +139,52 @@
                     @enderror
                 </div>
 
+                <!-- Employee ID & Job Position -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="employee_id" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            {{ __('លេខសម្គាល់បុគ្គលិក (Employee ID)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input
+                            id="employee_id"
+                            type="text"
+                            name="employee_id"
+                            value="{{ old('employee_id', $suggestedEmployeeId ?? '') }}"
+                            required
+                            maxlength="20"
+                            pattern="OMH-[0-9]{6}"
+                            placeholder="OMH-000001"
+                            title="{{ __('ទម្រង់៖ OMH-000001') }}"
+                            class="w-full px-4 py-2.5 text-sm font-mono uppercase bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs @error('employee_id') border-rose-500 @enderror"
+                        >
+                        <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            {{ __('ទម្រង់ OMH-000001។ លេខនេះត្រូវតែមិនជាន់គ្នាជាមួយបុគ្គលិកផ្សេង។') }}
+                        </p>
+                        @error('employee_id')
+                            <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="job_title" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            {{ __('មុខតំណែង (Job Position)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <input
+                            id="job_title"
+                            type="text"
+                            name="job_title"
+                            value="{{ old('job_title') }}"
+                            required
+                            maxlength="100"
+                            placeholder="{{ __('ឧ. អ្នកឱសថស្ថាន') }}"
+                            class="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs @error('job_title') border-rose-500 @enderror"
+                        >
+                        @error('job_title')
+                            <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
                 <!-- Email (fixed domain @omcmis.gov.kh) -->
                 <div>
                     <label for="email_local" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
@@ -166,6 +213,33 @@
                         {{ __('បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. name) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។') }}
                     </p>
                     @error('email_local')
+                        <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- Username -->
+                <div>
+                    <label for="username" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('ឈ្មោះគណនី (Username)') }} <span class="text-rose-500">*</span>
+                    </label>
+                    <input
+                        id="username"
+                        type="text"
+                        name="username"
+                        value="{{ old('username') }}"
+                        required
+                        minlength="3"
+                        maxlength="50"
+                        pattern="[A-Za-z0-9._-]+"
+                        autocomplete="username"
+                        placeholder="ឧ. sok.chanta"
+                        title="{{ __('អក្សរឡាតាំង លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ') }}"
+                        class="w-full px-4 py-2.5 text-sm font-mono bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs @error('username') border-rose-500 @enderror"
+                    >
+                    <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        {{ __('ប្រើសម្រាប់ចូលប្រព័ន្ធ។ អាចមានអក្សរឡាតាំង លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ។') }}
+                    </p>
+                    @error('username')
                         <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
                     @enderror
                 </div>

@@ -341,8 +341,24 @@
                 lastStatus: null,
                 approvedShown: false,
                 suspendedShown: false,
+                pendingStartedAt: null,
+                pendingMaxMs: 30 * 60 * 1000,
 
                 init() {
+                    // Do not keep polling when the page is hidden or left.
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.hidden) {
+                            this.stopPendingPolling();
+                            this.stopPolling();
+                        } else if (this.pendingCheckActive && !this.approvedShown && !this.suspendedShown) {
+                            this.pollPendingStatus();
+                        }
+                    });
+                    window.addEventListener('pagehide', () => {
+                        this.pendingCheckActive = false;
+                        this.stopPendingPolling();
+                        this.stopPolling();
+                    });
                     const startCheck = () => {
                         window.clearTimeout(this.inputTimer);
                         this.inputTimer = window.setTimeout(() => this.checkStatus(), 400);
@@ -471,6 +487,20 @@
 
                 pollPendingStatus(intervalMs = 5000) {
                     if (!this.pendingCheckActive || this.checkingPending) {
+                        return;
+                    }
+
+                    // Stop the waiting check after the time limit.
+                    if (this.pendingStartedAt === null) {
+                        this.pendingStartedAt = Date.now();
+                    } else if (Date.now() - this.pendingStartedAt > this.pendingMaxMs) {
+                        this.pendingCheckActive = false;
+                        this.isPending = false;
+                        this.stopPendingPolling();
+                        return;
+                    }
+
+                    if (document.hidden) {
                         return;
                     }
 

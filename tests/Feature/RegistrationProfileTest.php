@@ -97,10 +97,13 @@ class RegistrationProfileTest extends TestCase
         return array_merge([
             'profile_photo' => UploadedFile::fake()->image('face.jpg', 300, 300),
             'name' => 'Sok Chanta',
+            'employee_id' => 'OMH-000001',
+            'job_title' => 'Pharmacy Officer',
             'gender' => 'male',
             'date_of_birth' => '1995-04-12',
             'phone_number' => '012345678',
             'email_local' => 'sok.chanta',
+            'username' => 'sok.chanta',
             'department_id' => Department::firstOrFail()->id,
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
@@ -113,10 +116,12 @@ class RegistrationProfileTest extends TestCase
     {
         $this->role('pharmacy');
 
-        // The registration form does not ask for a username.
+        // The registration form asks for the username, Employee ID and Job Position.
         $this->get(route('register'))
             ->assertOk()
-            ->assertDontSee('name="username"', false)
+            ->assertSee('name="username"', false)
+            ->assertSee('name="employee_id"', false)
+            ->assertSee('name="job_title"', false)
             ->assertSee('name="email_local"', false)
             ->assertSee('@omcmis.gov.kh');
 
@@ -130,6 +135,8 @@ class RegistrationProfileTest extends TestCase
         $this->assertSame('Sok Chanta', $user->name);
         $this->assertSame('sok.chanta@omcmis.gov.kh', $user->email);
         $this->assertSame('sok.chanta', $user->username);
+        $this->assertSame('OMH-000001', $user->employee_id);
+        $this->assertSame('Pharmacy Officer', $user->job_title);
         $this->assertSame('male', $user->gender);
         $this->assertSame('1995-04-12', $user->date_of_birth?->toDateString());
         $this->assertSame('012345678', $user->phone_number);
@@ -200,12 +207,16 @@ class RegistrationProfileTest extends TestCase
         $this->post(route('register'), $this->validRegistration([
             'profile_photo' => $png,
             'email_local' => 'png.user',
+            'username' => 'png.user',
+            'employee_id' => 'OMH-000011',
         ]))->assertSessionHasNoErrors();
 
         $webp = UploadedFile::fake()->image('face.webp', 200, 200);
         $this->post(route('register'), $this->validRegistration([
             'profile_photo' => $webp,
             'email_local' => 'webp.user',
+            'username' => 'webp.user',
+            'employee_id' => 'OMH-000012',
         ]))->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('users', ['email' => 'png.user@omcmis.gov.kh']);
@@ -225,31 +236,95 @@ class RegistrationProfileTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'sok.chanta@omcmis.gov.kh']);
     }
 
-    public function test_registration_rejects_a_duplicate_complete_email_and_keeps_the_username_unique(): void
+    public function test_registration_rejects_a_duplicate_email_username_and_employee_id(): void
     {
         $this->role('pharmacy');
-
-        // Another account already uses the username, but not the email.
-        $existing = $this->staffUser('taken.user');
-        $existing->update(['username' => 'sok.chanta']);
 
         $this->post(route('register'), $this->validRegistration())
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('users', [
             'email' => 'sok.chanta@omcmis.gov.kh',
-            'username' => 'sok.chanta_2',
+            'username' => 'sok.chanta',
+            'employee_id' => 'OMH-000001',
         ]);
 
         // The complete email address is already in use.
         $other = $this->staffUser('other.user');
-        $other->update(['email' => 'staff01@omcmis.gov.kh']);
+        $other->update(['email' => 'staff01@omcmis.gov.kh', 'employee_id' => 'OMH-000002']);
 
         $this->post(route('register'), $this->validRegistration([
             'email_local' => 'staff01',
+            'username' => 'other.staff01',
+            'employee_id' => 'OMH-000003',
         ]))->assertSessionHasErrors('email_local');
 
+        // The username is already in use.
+        $this->post(route('register'), $this->validRegistration([
+            'email_local' => 'new.person',
+            'username' => 'sok.chanta',
+            'employee_id' => 'OMH-000004',
+        ]))->assertSessionHasErrors('username');
+
+        // The Employee ID is already in use.
+        $this->post(route('register'), $this->validRegistration([
+            'email_local' => 'new.person2',
+            'username' => 'new.person2',
+            'employee_id' => 'OMH-000001',
+        ]))->assertSessionHasErrors('employee_id');
+
         $this->assertDatabaseMissing('users', ['email' => 'staff01@omcmis.gov.kh', 'name' => 'Sok Chanta']);
+        $this->assertDatabaseMissing('users', ['username' => 'new.person']);
+        $this->assertDatabaseMissing('users', ['username' => 'new.person2']);
+    }
+
+    public function test_registration_validates_employee_id_job_title_username_and_password(): void
+    {
+        $this->role('pharmacy');
+
+        // Employee ID is required and must follow the OMH-000001 format.
+        $payload = $this->validRegistration();
+        unset($payload['employee_id']);
+        $this->post(route('register'), $payload)->assertSessionHasErrors('employee_id');
+
+        foreach (['12345', 'OMH-1', 'OMH-0000001', 'EMP-000001', 'omh-000001x'] as $bad) {
+            $this->post(route('register'), $this->validRegistration(['employee_id' => $bad]))
+                ->assertSessionHasErrors('employee_id');
+        }
+
+        // Job Position is required.
+        $payload = $this->validRegistration();
+        unset($payload['job_title']);
+        $this->post(route('register'), $payload)->assertSessionHasErrors('job_title');
+
+        // Username is required and unique.
+        $payload = $this->validRegistration();
+        unset($payload['username']);
+        $this->post(route('register'), $payload)->assertSessionHasErrors('username');
+
+        foreach (['ab', 'bad name', 'bad@name', 'sok/chanta'] as $bad) {
+            $this->post(route('register'), $this->validRegistration(['username' => $bad]))
+                ->assertSessionHasErrors('username');
+        }
+
+        // Passwords must match.
+        $this->post(route('register'), $this->validRegistration([
+            'password_confirmation' => 'Different@123',
+        ]))->assertSessionHasErrors('password');
+
+        $this->assertDatabaseMissing('users', ['email' => 'sok.chanta@omcmis.gov.kh']);
+
+        // Lower case employee id is normalized to upper case, username to lower case.
+        $this->post(route('register'), $this->validRegistration([
+            'employee_id' => 'omh-000777',
+            'username' => 'Sok.Chanta',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('users', [
+            'employee_id' => 'OMH-000777',
+            'username' => 'sok.chanta',
+            'email' => 'sok.chanta@omcmis.gov.kh',
+        ]);
     }
 
     public function test_email_uses_the_fixed_omcmis_domain_and_rejects_other_domains(): void
@@ -259,12 +334,16 @@ class RegistrationProfileTest extends TestCase
         // A plain name is accepted and stored with the fixed domain.
         $this->post(route('register'), $this->validRegistration([
             'email_local' => 'name',
+            'username' => 'name',
+            'employee_id' => 'OMH-000021',
         ]))->assertSessionHasNoErrors();
         $this->assertDatabaseHas('users', ['email' => 'name@omcmis.gov.kh']);
 
         // A name with digits is accepted too.
         $this->post(route('register'), $this->validRegistration([
             'email_local' => 'staff01',
+            'username' => 'staff01',
+            'employee_id' => 'OMH-000022',
             'phone_number' => '012345679',
         ]))->assertSessionHasNoErrors();
         $this->assertDatabaseHas('users', ['email' => 'staff01@omcmis.gov.kh']);
@@ -272,9 +351,18 @@ class RegistrationProfileTest extends TestCase
         // An upper-case local part is normalized to lowercase.
         $this->post(route('register'), $this->validRegistration([
             'email_local' => 'Sok.Chanta2',
+            'username' => 'sok.chanta2',
+            'employee_id' => 'OMH-000023',
             'phone_number' => '012345680',
         ]))->assertSessionHasNoErrors();
         $this->assertDatabaseHas('users', ['email' => 'sok.chanta2@omcmis.gov.kh']);
+
+        // A duplicate complete email is rejected.
+        $this->post(route('register'), $this->validRegistration([
+            'email_local' => 'name',
+            'username' => 'name2',
+            'employee_id' => 'OMH-000024',
+        ]))->assertSessionHasErrors('email_local');
 
         // Another domain in the local part field is rejected.
         $this->post(route('register'), $this->validRegistration([
@@ -300,11 +388,6 @@ class RegistrationProfileTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'bypass@gmail.com']);
         $this->assertDatabaseMissing('users', ['email' => 'name@yahoo.com']);
         $this->assertDatabaseMissing('users', ['email' => '@omcmis.gov.kh']);
-
-        // A duplicate complete email is rejected.
-        $this->post(route('register'), $this->validRegistration([
-            'email_local' => 'name',
-        ]))->assertSessionHasErrors('email_local');
     }
 
     public function test_registration_requires_personal_fields(): void
@@ -341,6 +424,8 @@ class RegistrationProfileTest extends TestCase
 
         $user = $this->staffUser('review.staff', [
             'name' => 'Review Staff',
+            'employee_id' => 'OMH-000321',
+            'job_title' => 'Warehouse Keeper',
             'gender' => 'female',
             'date_of_birth' => '1995-04-12',
             'phone_number' => '098765432',
@@ -356,6 +441,8 @@ class RegistrationProfileTest extends TestCase
             ->get(route('users.show', $user))
             ->assertOk()
             ->assertSee('Review Staff')
+            ->assertSee('OMH-000321')
+            ->assertSee('Warehouse Keeper')
             ->assertSee('review.staff')
             ->assertSee('review.staff@example.test')
             ->assertSee('098765432')
@@ -462,6 +549,8 @@ class RegistrationProfileTest extends TestCase
             'approved_by' => 1,
             'suspended_at' => now()->format('Y-m-d H:i:s'),
             'permissions' => ['users.manage'],
+            'employee_id' => 'OMH-999999',
+            'job_title' => 'Director',
         ])->assertRedirect(route('profile.show'));
 
         $user->refresh();
@@ -471,6 +560,8 @@ class RegistrationProfileTest extends TestCase
         $this->assertNull($user->suspended_at);
         $this->assertNull($user->approved_by);
         $this->assertSame($originalDepartment->id, $user->department_id);
+        $this->assertNotSame('OMH-999999', $user->employee_id);
+        $this->assertNotSame('Director', $user->job_title);
         $this->assertSame($originalRoleIds, $user->roles()->pluck('id')->all());
         $this->assertFalse($user->hasPermission('users.manage'));
     }

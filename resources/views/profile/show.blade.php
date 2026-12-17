@@ -6,7 +6,7 @@
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                         <x-icon name="user" class="w-3.5 h-3.5" /> {{ __('គណនីបុគ្គលិក') }}
                     </span>
-                    <span class="text-xs text-slate-400 font-mono">ID: #OMH-{{ str_pad($user->id, 4, '0', STR_PAD_LEFT) }}</span>
+                    <span class="text-xs text-slate-400 font-mono">{{ $user->employee_id_label }}</span>
                 </div>
                 <h2 class="font-black text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight mt-1 flex items-center gap-2.5">
                     <x-icon name="user" class="w-7 h-7 text-blue-600 dark:text-blue-400 shrink-0" /> <span>{{ __('ព័ត៌មានគណនីបុគ្គលិក') }}</span>
@@ -73,6 +73,8 @@
                         </span>
                     </div>
                     <div class="text-xs text-slate-500 space-y-0.5">
+                        <p><span class="text-slate-400">Employee ID:</span> <strong class="font-mono text-slate-700 dark:text-slate-300">{{ $user->employee_id_label }}</strong></p>
+                        <p><span class="text-slate-400">Job Position:</span> <strong class="text-slate-700 dark:text-slate-300">{{ $user->job_title ?: 'មិនមាន' }}</strong></p>
                         <p><span class="text-slate-400">Username:</span> <strong class="font-mono text-slate-700 dark:text-slate-300">{{ $user->username }}</strong></p>
                         <p><span class="text-slate-400">Email:</span> <strong class="font-mono text-slate-700 dark:text-slate-300">{{ $user->email }}</strong></p>
                         <p><span class="text-slate-400">Phone:</span> <strong class="font-mono text-slate-700 dark:text-slate-300">{{ $user->phone_number ?: 'មិនមាន' }}</strong></p>
@@ -120,7 +122,7 @@
             <div class="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-6 shadow-sm space-y-5">
                 <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
                     <h4 class="font-bold text-base text-slate-900 dark:text-white">ព័ត៌មានផ្ទាល់ខ្លួន (Personal Info)</h4>
-                    <p class="text-xs text-slate-500">កែប្រែឈ្មោះ ភេទ ថ្ងៃខែឆ្នាំកំណើត លេខទូរស័ព្ទ អ៊ីមែល និងរូបថត Profile</p>
+                    <p class="text-xs text-slate-500">កែប្រែឈ្មោះ ភេទ ថ្ងៃខែឆ្នាំកំណើត លេខទូរស័ព្ទ អ៊ីមែល និងរូបថត Profile។ លេខសម្គាល់បុគ្គលិក មុខតំណែង ផ្នែក និងតួនាទី គ្រប់គ្រងដោយអ្នកគ្រប់គ្រងប្រព័ន្ធ។</p>
                 </div>
 
                 <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data" class="space-y-4">

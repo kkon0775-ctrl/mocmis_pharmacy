@@ -128,7 +128,10 @@
                                                 <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-bold ml-1">គណនីអ្នក</span>
                                             @endif
                                         </div>
-                                        <div class="text-[11px] text-slate-400">ID: #OMH-{{ str_pad($user->id, 4, '0', STR_PAD_LEFT) }}</div>
+                                        <div class="text-[11px] text-slate-400 font-mono">{{ $user->employee_id_label }}</div>
+                                        @if($user->job_title)
+                                            <div class="text-[11px] text-slate-400">{{ $user->job_title }}</div>
+                                        @endif
                                     </div>
                                 </div>
                             </td>

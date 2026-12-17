@@ -36,6 +36,45 @@ class User extends Authenticatable
     /** Allowed values of the users.gender column. */
     public const GENDERS = ['male', 'female', 'other'];
 
+    /** Employee ID format, for example OMH-000001. */
+    public const EMPLOYEE_ID_REGEX = '/^OMH-\d{6}$/';
+
+    /**
+     * Normalize an Employee ID to upper case without extra spaces.
+     */
+    public static function normalizeEmployeeId(?string $value): string
+    {
+        return strtoupper(trim((string) $value));
+    }
+
+    /**
+     * Next free Employee ID in the OMH-000001 format.
+     */
+    public static function nextEmployeeId(): string
+    {
+        try {
+            if (!Schema::hasTable('users')) {
+                return 'OMH-000001';
+            }
+
+            $max = 0;
+
+            if (Schema::hasColumn('users', 'employee_id')) {
+                foreach (DB::table('users')->whereNotNull('employee_id')->pluck('employee_id') as $existing) {
+                    if (preg_match('/^OMH-(\d{6})$/', (string) $existing, $match)) {
+                        $max = max($max, (int) $match[1]);
+                    }
+                }
+            }
+
+            $max = max($max, (int) DB::table('users')->max('id'));
+
+            return 'OMH-' . str_pad((string) ($max + 1), 6, '0', STR_PAD_LEFT);
+        } catch (Throwable $e) {
+            return 'OMH-000001';
+        }
+    }
+
     /**
      * Create the profile, approval and department columns when an old
      * database does not have them yet. Existing rows keep their data.
@@ -59,6 +98,7 @@ class User extends Authenticatable
 
             $existing = Schema::getColumnListing('users');
             $wanted = [
+                'employee_id', 'job_title',
                 'gender', 'date_of_birth',
                 'approved_at', 'approved_by', 'suspended_at', 'approval_seen_at',
                 'department_id', 'department_approved_at', 'department_approved_by',
@@ -71,6 +111,12 @@ class User extends Authenticatable
             }
 
             Schema::table('users', function (Blueprint $table) use ($missing): void {
+                if (in_array('employee_id', $missing, true)) {
+                    $table->string('employee_id', 20)->nullable();
+                }
+                if (in_array('job_title', $missing, true)) {
+                    $table->string('job_title', 100)->nullable();
+                }
                 if (in_array('gender', $missing, true)) {
                     $table->string('gender', 20)->nullable();
                 }
@@ -141,6 +187,8 @@ class User extends Authenticatable
     }
 
     protected $fillable = [
+        'employee_id',
+        'job_title',
         'name',
         'username',
         'email',
@@ -415,6 +463,18 @@ class User extends Authenticatable
     public function getPrimaryRoleAttribute()
     {
         return $this->roles->first();
+    }
+
+    /**
+     * Employee ID shown to users. Old rows without one use the account number.
+     */
+    public function getEmployeeIdLabelAttribute(): string
+    {
+        if ($this->employee_id) {
+            return $this->employee_id;
+        }
+
+        return 'OMH-' . str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
     }
 
     public function getGenderLabelAttribute(): string

@@ -35,6 +35,30 @@
                         @enderror
                     </div>
 
+                    <!-- Employee ID -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('លេខសម្គាល់បុគ្គលិក (Employee ID)') }}
+                        </label>
+                        <input type="text" name="employee_id" value="{{ old('employee_id', $suggestedEmployeeId ?? '') }}" maxlength="20" pattern="OMH-[0-9]{6}" placeholder="OMH-000001"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono uppercase focus:ring-2 focus:ring-violet-500 focus:outline-none @error('employee_id') border-rose-500 @enderror">
+                        @error('employee_id')
+                        <p class="text-xs text-rose-500 mt-1 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Job Position -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            {{ __('មុខតំណែង (Job Position)') }}
+                        </label>
+                        <input type="text" name="job_title" value="{{ old('job_title') }}" maxlength="100"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none @error('job_title') border-rose-500 @enderror">
+                        @error('job_title')
+                        <p class="text-xs text-rose-500 mt-1 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
+
                     <!-- Username -->
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">

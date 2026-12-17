@@ -29,6 +29,7 @@ class UserController extends Controller
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('username', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('employee_id', 'like', "%{$search}%")
                   ->orWhere('phone_number', 'like', "%{$search}%");
             });
         }
@@ -60,10 +61,13 @@ class UserController extends Controller
 
     public function create()
     {
+        User::ensureAccountColumns();
+
         $roles = Role::all();
         $departments = Department::active()->orderBy('name')->get();
+        $suggestedEmployeeId = User::nextEmployeeId();
 
-        return view('users.create', compact('roles', 'departments'));
+        return view('users.create', compact('roles', 'departments', 'suggestedEmployeeId'));
     }
 
     public function store(Request $request)
@@ -72,6 +76,8 @@ class UserController extends Controller
 
         $request->validate([
             'name'         => ['required', 'string', 'max:255'],
+            'employee_id'  => ['nullable', 'string', 'max:20', 'regex:' . User::EMPLOYEE_ID_REGEX, 'unique:users,employee_id'],
+            'job_title'    => ['nullable', 'string', 'max:100'],
             'username'     => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
             'email'        => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'phone_number' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{6,30}$/'],
@@ -100,6 +106,8 @@ class UserController extends Controller
         $user = DB::transaction(function () use ($request, $isActive, $photoPath) {
             // The photo bytes go to the database; the disk file is only a local copy.
             $user = User::create([
+                'employee_id'   => $request->filled('employee_id') ? User::normalizeEmployeeId($request->employee_id) : null,
+                'job_title'     => $request->filled('job_title') ? trim((string) $request->job_title) : null,
                 'name'          => $request->name,
                 'username'      => strtolower(trim($request->username)),
                 'email'         => strtolower(trim($request->email)),
@@ -194,6 +202,8 @@ class UserController extends Controller
 
         $request->validate([
             'name'         => ['required', 'string', 'max:255'],
+            'employee_id'  => ['nullable', 'string', 'max:20', 'regex:' . User::EMPLOYEE_ID_REGEX, 'unique:users,employee_id,' . $user->id],
+            'job_title'    => ['nullable', 'string', 'max:100'],
             'username'     => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username,' . $user->id],
             'email'        => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id],
             'phone_number' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{6,30}$/'],
@@ -215,6 +225,8 @@ class UserController extends Controller
 
         $oldRoleNames = $user->roles()->orderBy('name')->pluck('name')->all();
         $oldUserData = [
+            'employee_id'   => $user->employee_id,
+            'job_title'     => $user->job_title,
             'name'          => $user->name,
             'username'      => $user->username,
             'email'         => $user->email,
@@ -234,6 +246,8 @@ class UserController extends Controller
         [$updatedUser, $auditLogId] = DB::transaction(function () use ($request, $user, $wasActive, $newPhoto) {
             $isActive = $request->boolean('is_active');
             $userData = [
+                'employee_id'   => $request->filled('employee_id') ? User::normalizeEmployeeId($request->employee_id) : null,
+                'job_title'     => $request->filled('job_title') ? trim((string) $request->job_title) : null,
                 'name'          => $request->name,
                 'username'      => strtolower(trim($request->username)),
                 'email'         => strtolower(trim($request->email)),
@@ -281,6 +295,8 @@ class UserController extends Controller
         $newRoleNames = $updatedUser->roles->pluck('name')->sort()->values()->all();
         $eventKey = 'audit-' . $auditLogId;
         $newUserData = [
+            'employee_id'   => $updatedUser->employee_id,
+            'job_title'     => $updatedUser->job_title,
             'name'          => $updatedUser->name,
             'username'      => $updatedUser->username,
             'email'         => $updatedUser->email,
