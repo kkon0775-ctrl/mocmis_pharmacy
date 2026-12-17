@@ -324,6 +324,8 @@
         function loginManager() {
             const statusUrl = '{{ route('account.status') }}';
             const pendingStatusUrl = '{{ route('account.status.pending') }}';
+            const loginUrl = '{{ route('login') }}';
+            const logoSrc = '{{ asset('images/logo.png') }}';
             const hasPendingAccount = {{ session()->has('pending_account_id') ? 'true' : 'false' }};
 
             return {
@@ -365,7 +367,7 @@
                     };
 
                     this.$watch('loginInput', () => {
-                        this.approvedShown = false;
+                        // An approval popup is never shown again after it is dismissed.
                         this.suspendedShown = false;
                         this.lastStatus = null;
                         this.isPending = this.pendingCheckActive;
@@ -572,18 +574,101 @@
                     this.stopPolling();
                     this.stopPendingPolling();
 
+                    const approvedHtml = `
+                        <header class="oa-header">
+                            <div class="oa-brand">
+                                <img src="${logoSrc}" alt="OMCMIS Pharmacy logo" class="oa-logo" width="48" height="48">
+                                <div class="oa-brand-text">
+                                    <div class="oa-brand-name">OMCMIS <span>PHARMACY</span></div>
+                                    <div class="oa-brand-sub">មន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ</div>
+                                </div>
+                            </div>
+                        </header>
+                        <div class="oa-main">
+                            <div class="oa-decor oa-decor-left" aria-hidden="true">
+                                <svg viewBox="0 0 160 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="28" y="26" width="96" height="126" rx="14" stroke="currentColor" stroke-width="4"/>
+                                    <rect x="56" y="14" width="40" height="22" rx="8" fill="#071A33" stroke="currentColor" stroke-width="4"/>
+                                    <path d="M48 66h56M48 90h40M48 114h30" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+                                    <circle cx="112" cy="132" r="22" fill="#0D2342" stroke="currentColor" stroke-width="4"/>
+                                    <path d="M103 132l6 6 12-12" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <rect x="40" y="128" width="26" height="12" rx="6" transform="rotate(-28 40 128)" stroke="currentColor" stroke-width="4"/>
+                                </svg>
+                            </div>
+                            <div class="oa-decor oa-decor-right" aria-hidden="true">
+                                <svg viewBox="0 0 200 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M30 66l70-34 70 34v98H30V66z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+                                    <rect x="76" y="42" width="48" height="26" rx="10" fill="#0D2342" stroke="currentColor" stroke-width="4"/>
+                                    <path d="M100 49v12M94 55h12" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+                                    <rect x="22" y="74" width="156" height="26" rx="8" fill="#0D2342" stroke="currentColor" stroke-width="4"/>
+                                    <text x="100" y="92" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" font-family="Plus Jakarta Sans, sans-serif" letter-spacing="2">PHARMACY</text>
+                                    <rect x="44" y="112" width="112" height="38" rx="6" stroke="currentColor" stroke-width="4"/>
+                                    <path d="M82 112v38M118 112v38M44 131h112" stroke="currentColor" stroke-width="3"/>
+                                    <path d="M54 150v10M146 150v10" stroke="currentColor" stroke-width="4"/>
+                                    <rect x="56" y="118" width="12" height="8" rx="2" fill="currentColor" opacity=".7"/>
+                                    <rect x="92" y="118" width="12" height="8" rx="2" fill="currentColor" opacity=".7"/>
+                                    <rect x="128" y="118" width="12" height="8" rx="2" fill="currentColor" opacity=".7"/>
+                                </svg>
+                            </div>
+                            <div class="oa-content">
+                                <div class="oa-success" role="img" aria-label="Account approved">
+                                    <span class="oa-success-ring" aria-hidden="true"></span>
+                                    <span class="oa-particle p1" aria-hidden="true"></span>
+                                    <span class="oa-particle p2" aria-hidden="true"></span>
+                                    <span class="oa-particle p3" aria-hidden="true"></span>
+                                    <span class="oa-particle p4" aria-hidden="true"></span>
+                                    <span class="oa-particle p5" aria-hidden="true"></span>
+                                    <span class="oa-particle p6" aria-hidden="true"></span>
+                                    <span class="oa-success-circle">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path class="oa-success-check" d="M5 12.5l4.2 4.2L19 7"/>
+                                        </svg>
+                                    </span>
+                                </div>
+                                <h2 class="oa-title">Account Approved!</h2>
+                                <div class="oa-title-accent" aria-hidden="true"></div>
+                                <div class="oa-badge">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>
+                                    <span>គណនីត្រូវបានអនុម័ត</span>
+                                </div>
+                                <p class="oa-desc-km">គណនីរបស់អ្នកត្រូវបានអនុម័តដោយជោគជ័យ!<br>អ្នកអាចចូលប្រើប្រាស់ប្រព័ន្ធ OMCMIS Pharmacy បានហើយ។</p>
+                                <p class="oa-desc-en">Your account has been successfully approved!<br>You can now sign in and use the OMCMIS Pharmacy system.</p>
+                            </div>
+                        </div>`;
+
+                    const continueIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>';
+
                     window.Swal.fire({
-                        icon: 'success',
-                        title: 'Account Approved!',
-                        html: '<div class="font-sans"><p class="text-xs sm:text-sm leading-relaxed">គណនីរបស់អ្នកត្រូវបានអនុម័តដោយជោគជ័យ! អ្នកអាចចូលប្រើប្រាស់ប្រព័ន្ធ OMCMIS Pharmacy បានហើយ។</p></div>',
-                        confirmButtonText: 'Continue',
-                        confirmButtonColor: '#0145F2'
+                        html: approvedHtml,
+                        confirmButtonText: continueIcon + '<span>Continue to Sign In</span>',
+                        showConfirmButton: true,
+                        showCloseButton: true,
+                        buttonsStyling: false,
+                        allowOutsideClick: false,
+                        focusConfirm: true,
+                        confirmButtonAriaLabel: 'Continue to Sign In',
+                        customClass: {
+                            container: 'omcmis-approved-container',
+                            popup: 'omcmis-approved-popup',
+                            htmlContainer: 'omcmis-approved-body',
+                            actions: 'omcmis-approved-actions',
+                            confirmButton: 'omcmis-approved-btn',
+                            closeButton: 'omcmis-approved-close'
+                        },
+                        showClass: { popup: 'omcmis-approved-pop-in' }
                     }).then((result) => {
+                        // Stop all checks after approval is seen or dismissed.
+                        this.stopPolling();
+                        this.stopPendingPolling();
+
                         if (result.isConfirmed) {
-                            this.stopPolling();
-                            this.stopPendingPolling();
-                            document.getElementById('login')?.focus();
+                            // Go to the existing sign in route to start a clean sign in.
+                            window.location.href = loginUrl;
+                            return;
                         }
+
+                        // Dismissed: stay on the page and never show the popup again.
+                        document.getElementById('login')?.focus();
                     });
                 },
 

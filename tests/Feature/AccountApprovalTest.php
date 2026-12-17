@@ -740,4 +740,27 @@ class AccountApprovalTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 'pending');
     }
+
+    public function test_the_sign_in_page_has_the_redesigned_account_approved_popup(): void
+    {
+        $response = $this->get(route('login'));
+
+        $response->assertOk()
+            // Header branding uses the existing logo and hospital name.
+            ->assertSee('omcmis-approved-popup', false)
+            ->assertSee('images/logo.png', false)
+            ->assertSee('OMCMIS <span>PHARMACY</span>', false)
+            ->assertSee('មន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ', false)
+            // Title, Khmer badge and both descriptions.
+            ->assertSee('Account Approved!', false)
+            ->assertSee('គណនីត្រូវបានអនុម័ត', false)
+            ->assertSee('គណនីរបស់អ្នកត្រូវបានអនុម័តដោយជោគជ័យ!', false)
+            ->assertSee('Your account has been successfully approved!', false)
+            ->assertSee('Continue to Sign In', false)
+            // Continue goes to the existing Laravel sign in route.
+            ->assertSee("const loginUrl = '" . route('login') . "'", false)
+            // The popup still waits for the server status before it shows.
+            ->assertSee("const pendingStatusUrl = '" . route('account.status.pending') . "'", false)
+            ->assertSee('window.location.href = loginUrl', false);
+    }
 }
