@@ -22,6 +22,20 @@
 
     <div class="max-w-5xl mx-auto space-y-6" x-data="{
         photoPreview: '{{ $user->profile_photo_url }}',
+        emailError: '',
+        validateEmail(input) {
+            let value = (input.value || '').toLowerCase();
+            input.value = value;
+            if (value.includes('@')) {
+                this.emailError = 'សូមមិនត្រូវដាក់ @ ឬឈ្មោះដែនផ្សេងឡើយ។ បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. sakc) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។';
+                return;
+            }
+            if (value !== '' && !/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(value)) {
+                this.emailError = 'ឈ្មោះអ៊ីមែលអាចមានតែអក្សរឡាតាំងតូច លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ។';
+                return;
+            }
+            this.emailError = '';
+        },
         previewPhoto(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -151,9 +165,9 @@
                         <div class="flex w-full">
                             <input id="profile_email_local" type="text" name="email_local" value="{{ old('email_local', $emailLocalDefault) }}" required
                                    maxlength="64" pattern="[a-z0-9]+([._-][a-z0-9]+)*" autocomplete="off" inputmode="email" placeholder="name"
-                                   onkeydown="if (event.key === '@' || (event.key === '2' && event.shiftKey)) { event.preventDefault(); }"
-                                   oninput="const at = this.value.indexOf('@'); if (at >= 0) { this.value = this.value.slice(0, at); } this.value = this.value.toLowerCase().replace(/[^a-z0-9._-]/g, '');"
-                                   class="flex-1 min-w-0 px-3.5 py-2 rounded-l-xl border border-slate-200 dark:border-slate-700 border-r-0 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none @error('email_local') border-rose-500 @enderror">
+                                   x-init="validateEmail($el)" @input="validateEmail($el)"
+                                   class="flex-1 min-w-0 px-3.5 py-2 rounded-l-xl border border-r-0 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                                   :class="emailError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-200 dark:border-slate-700'">
                             <span class="inline-flex items-center px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-sm font-mono font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-r-xl select-none whitespace-nowrap shrink-0" aria-readonly="true">
                                 {{ '@omcmis.gov.kh' }}
                             </span>
@@ -166,6 +180,7 @@
                         <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                             {{ __('បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. name) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។') }}
                         </p>
+                        <p x-show="emailError" x-text="emailError" x-cloak class="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400" role="alert"></p>
                         @error('email_local')
                             <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
                         @enderror
@@ -222,7 +237,7 @@
                     </div>
 
                     <div class="pt-2">
-                        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-blue-600/20 active:scale-95 transition-all cursor-pointer">
+                        <button type="submit" :disabled="emailError !== ''" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-blue-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-blue-600">
                             {{ __('រក្សាទុកការកែប្រែព័ត៌មាន') }}
                         </button>
                     </div>
