@@ -33,7 +33,7 @@
 </head>
 
 <body class="bg-slate-50 dark:bg-slate-950 font-sans antialiased text-slate-800 dark:text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white relative overflow-x-hidden transition-colors duration-200"
-      x-data="{ showPass: false, showConfirm: false, emailError: '', validateEmail(input) { let value = (input.value || '').toLowerCase(); input.value = value; if (value.includes('@')) { this.emailError = 'សូមមិនត្រូវដាក់ @ ឬឈ្មោះដែនផ្សេងឡើយ។ បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. sakc) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។'; return; } if (value !== '' && !/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(value)) { this.emailError = 'ឈ្មោះអ៊ីមែលអាចមានតែអក្សរឡាតាំងតូច លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ។'; return; } this.emailError = ''; }, dept: '{{ old('department_id') }}', photoPreview: null, photoName: '', previewPhoto(event) { const input = event.target; const file = input.files[0]; if (!file) { this.photoPreview = null; this.photoName = ''; return; } const allowed = ['image/jpeg', 'image/png', 'image/webp']; if (!allowed.includes(file.type)) { input.value = ''; this.photoPreview = null; this.photoName = ''; this.photoError('Invalid File Type', 'រូបថត Profile ត្រូវតែជា JPG, JPEG, PNG ឬ WEBP ប៉ុណ្ណោះ។'); return; } if (file.size > 2 * 1024 * 1024) { input.value = ''; this.photoPreview = null; this.photoName = ''; this.photoError('File Too Large', 'រូបថត Profile មិនត្រូវលើសពី 2 MB ឡើយ។'); return; } this.photoName = file.name; const reader = new FileReader(); reader.onload = e => { this.photoPreview = e.target.result; }; reader.readAsDataURL(file); }, photoError(title, text) { if (window.Swal?.fire) { window.Swal.fire({ icon: 'error', title: title, text: text, confirmButtonColor: '#e11d48' }); } else { alert(text); } } }">
+      x-data="{ showPass: false, showConfirm: false, passwordOk: false, validatePassword(input) { const v = input.value || ''; this.passwordOk = v.length >= 10 && /[a-z]/.test(v) && /[A-Z]/.test(v) && /[0-9]/.test(v) && /[^A-Za-z0-9]/.test(v); }, emailError: '', validateEmail(input) { let value = (input.value || '').toLowerCase(); input.value = value; if (value.includes('@')) { this.emailError = 'សូមមិនត្រូវដាក់ @ ឬឈ្មោះដែនផ្សេងឡើយ។ បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. sakc) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។'; return; } if (value !== '' && !/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(value)) { this.emailError = 'ឈ្មោះអ៊ីមែលអាចមានតែអក្សរឡាតាំងតូច លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ។'; return; } this.emailError = ''; }, dept: '{{ old('department_id') }}', photoPreview: null, photoName: '', previewPhoto(event) { const input = event.target; const file = input.files[0]; if (!file) { this.photoPreview = null; this.photoName = ''; return; } const allowed = ['image/jpeg', 'image/png', 'image/webp']; if (!allowed.includes(file.type)) { input.value = ''; this.photoPreview = null; this.photoName = ''; this.photoError('Invalid File Type', 'រូបថត Profile ត្រូវតែជា JPG, JPEG, PNG ឬ WEBP ប៉ុណ្ណោះ។'); return; } if (file.size > 2 * 1024 * 1024) { input.value = ''; this.photoPreview = null; this.photoName = ''; this.photoError('File Too Large', 'រូបថត Profile មិនត្រូវលើសពី 2 MB ឡើយ។'); return; } this.photoName = file.name; const reader = new FileReader(); reader.onload = e => { this.photoPreview = e.target.result; }; reader.readAsDataURL(file); }, photoError(title, text) { if (window.Swal?.fire) { window.Swal.fire({ icon: 'error', title: title, text: text, confirmButtonColor: '#e11d48' }); } else { alert(text); } } }">
 
     <!-- Ambient Subtle Background Glows -->
     <div class="fixed top-0 left-0 w-120 h-120 bg-blue-500/10 dark:bg-blue-500/15 rounded-full blur-[140px] pointer-events-none"></div>
@@ -352,6 +352,7 @@
                                 :type="showPass ? 'text' : 'password'"
                                 name="password"
                                 required
+                                @input="document.getElementById('password_error')?.remove(); validatePassword($el)"
                                 placeholder="••••••••"
                                 class="w-full px-4 pr-10 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
                             >
@@ -360,11 +361,12 @@
                                 <svg x-show="showPass" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>
                             </button>
                         </div>
-                        <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            {{ __('យ៉ាងតិច 10 តួអក្សរ មានអក្សរធំ អក្សរតូច លេខ និងសញ្ញាពិសេស (ឧ. @, #, !)។') }}
+                        <p class="mt-1.5 text-[11px] transition-colors"
+                           :class="passwordOk ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-slate-500 dark:text-slate-400'">
+                            <span x-show="passwordOk" x-cloak>✓ </span>{{ __('យ៉ាងតិច 10 តួអក្សរ មានអក្សរធំ អក្សរតូច លេខ និងសញ្ញាពិសេស (ឧ. @, #, !)។') }}
                         </p>
                         @error('password')
-                            <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                            <p id="password_error" class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
                         @enderror
                     </div>
 
@@ -379,6 +381,7 @@
                                 :type="showConfirm ? 'text' : 'password'"
                                 name="password_confirmation"
                                 required
+                                oninput="document.getElementById('password_error')?.remove()"
                                 placeholder="••••••••"
                                 class="w-full px-4 pr-10 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
                             >
