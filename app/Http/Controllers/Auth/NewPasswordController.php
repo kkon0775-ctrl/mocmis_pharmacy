@@ -22,9 +22,9 @@ use Illuminate\View\View;
  */
 class NewPasswordController extends Controller
 {
-    public const SUCCESS_TITLE = 'Password Reset Successful';
+    public const SUCCESS_TITLE = 'Password Reset Successful!';
 
-    public const SUCCESS_MESSAGE = 'ពាក្យសម្ងាត់របស់អ្នកត្រូវបានកំណត់ឡើងវិញដោយជោគជ័យ។ សូមចូលប្រើប្រាស់ដោយពាក្យសម្ងាត់ថ្មី។';
+    public const SUCCESS_MESSAGE = 'ពាក្យសម្ងាត់របស់អ្នកត្រូវបានកំណត់ថ្មីដោយជោគជ័យ។ សូមចូលប្រើប្រាស់ប្រព័ន្ធ OMCMIS Pharmacy ម្តងទៀត។';
 
     public const INVALID_TOKEN_MESSAGE = 'តំណកំណត់ពាក្យសម្ងាត់នេះមិនត្រឹមត្រូវ ឬផុតកំណត់រួចហើយ។ សូមស្នើសុំតំណថ្មីម្តងទៀត។';
 

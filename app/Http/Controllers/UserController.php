@@ -11,6 +11,7 @@ use App\Services\TelegramNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -447,8 +448,8 @@ class UserController extends Controller
      * Admin-assisted password reset.
      *
      * Used only when staff cannot get the email reset link. The administrator
-     * gets a strong temporary password one time and must give it to the staff
-     * member in person. Only the password hash and remember token change.
+     * gets a single-use reset link that expires in 15 minutes. The staff
+     * member then opens the link and sets a new password.
      * Roles, departments, approval status and permissions stay the same.
      */
     public function resetPassword(Request $request, User $user)
@@ -459,74 +460,51 @@ class UserController extends Controller
             return $this->statusError('Cannot Reset Your Own Password', 'អ្នកមិនអាចប្រើមុខងារនេះលើគណនីផ្ទាល់ខ្លួនបានឡើយ។ សូមប្រើទំព័រ Profile ឬ ភ្លេចពាក្យសម្ងាត់។');
         }
 
-        $temporaryPassword = self::generateTemporaryPassword();
+        // An admin account can only be reset by another admin account.
+        $actor = auth()->user();
+
+        if ($user->hasRole(['admin', 'super_admin']) && !($actor && $actor->hasRole(['admin', 'super_admin']))) {
+            return $this->statusError('Cannot Reset This Account', 'អ្នកមិនអាចកំណត់ពាក្យសម្ងាត់សម្រាប់អ្នកគ្រប់គ្រងបានឡើងវិញ។');
+        }
 
         try {
-            DB::transaction(function () use ($user, $temporaryPassword): void {
-                $user->forceFill([
-                    'password' => Hash::make($temporaryPassword),
-                    // A new remember token invalidates saved "remember me" cookies.
-                    'remember_token' => Str::random(60),
-                ])->save();
-
-                // Old email reset links stop working at once.
-                DB::table(config('auth.passwords.' . config('auth.defaults.passwords') . '.table', 'password_reset_tokens'))
-                    ->where('email', $user->email)
-                    ->delete();
-
-                AuditLog::log('RESET_PASSWORD_ADMIN', 'Users', $user->id, null, [
-                    'username' => $user->username,
-                    'method' => 'admin_assisted',
-                    'status' => $user->accountStatus(),
-                ]);
-            });
+            // The broker stores only a hash of the token and replaces any
+            // token already stored for this user.
+            $token = Password::createToken($user);
         } catch (\Throwable $e) {
             report($e);
 
             return $this->statusError('Password Reset Failed', 'មិនអាចកំណត់ពាក្យសម្ងាត់ឡើងវិញបានឡើយ។ សូមព្យាយាមម្តងទៀត។');
         }
 
+        // Revoke existing sessions and the remember token for the target user.
         $this->invalidateUserSessions($user);
+        $user->forceFill([
+            'remember_token' => Str::random(60),
+        ])->save();
 
-        $safePassword = e($temporaryPassword);
+        // Record the admin id, the target user id, the timestamp and the
+        // reset result in the audit log.
+        AuditLog::log('RESET_PASSWORD_ADMIN', 'Users', $user->id, null, [
+            'admin_id' => auth()->id(),
+            'username' => $user->username,
+            'method' => 'admin_assisted',
+            'status' => $user->accountStatus(),
+            'result' => 'reset_link_generated',
+        ]);
+
+        // The reset link is shown to the admin once. The staff member then
+        // opens it and sets a new password. The token is single use and
+        // expires in 15 minutes.
+        $resetUrl = route('password.reset', ['token' => $token, 'email' => $user->email]);
 
         return back()->with('swal', [
             'icon' => 'success',
             'title' => 'Password Reset',
-            'html' => '<div class="text-left space-y-2"><p class="text-xs sm:text-sm">ពាក្យសម្ងាត់បណ្តោះអាសន្នសម្រាប់ <strong>' . e($user->name) . '</strong> ត្រូវបានបង្កើត។ វានឹងមិនបង្ហាញម្តងទៀតទេ។</p><p class="font-mono text-sm font-bold px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 select-all">' . $safePassword . '</p><p class="text-[11px] text-slate-500 dark:text-slate-400">សូមផ្តល់ពាក្យសម្ងាត់នេះដល់បុគ្គលិកដោយផ្ទាល់។ គាត់គួរផ្លាស់ប្តូរវានៅ Profile បន្ទាប់ពីចូលប្រើ។</p></div>',
+            'html' => '<div class="text-left space-y-2"><p class="text-xs sm:text-sm">ពាក្យសម្ងាត់បណ្តោះអាសន្នសម្រាប់ <strong>' . e($user->name) . '</strong> ត្រូវបានបង្កើត។ វានឹងមិនបង្ហាញម្តងទៀតទេ។</p><p class="text-xs sm:text-sm">សូមពិនិត្យតំណកំណត់ពាក្យសម្ងាត់ថ្មីនេះ។</p><p class="font-mono text-xs break-all select-all">' . e($resetUrl) . '</p></div>',
         ]);
     }
 
-    /**
-     * Strong temporary password that meets the 8-15 character password rule.
-     */
-    public static function generateTemporaryPassword(int $length = 12): string
-    {
-        $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-        $lower = 'abcdefghijkmnopqrstuvwxyz';
-        $digits = '23456789';
-        $symbols = '@#!$%';
-        $all = $upper . $lower . $digits . $symbols;
-
-        $chars = [
-            $upper[random_int(0, strlen($upper) - 1)],
-            $lower[random_int(0, strlen($lower) - 1)],
-            $digits[random_int(0, strlen($digits) - 1)],
-            $symbols[random_int(0, strlen($symbols) - 1)],
-        ];
-
-        while (count($chars) < $length) {
-            $chars[] = $all[random_int(0, strlen($all) - 1)];
-        }
-
-        // Fisher-Yates shuffle with a secure random source.
-        for ($i = count($chars) - 1; $i > 0; $i--) {
-            $j = random_int(0, $i);
-            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
-        }
-
-        return implode('', $chars);
-    }
 
     /**
      * Legacy toggle: picks the action that fits the current account status.

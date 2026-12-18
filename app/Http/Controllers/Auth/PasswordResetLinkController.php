@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\View\View;
 use Throwable;
@@ -31,7 +32,7 @@ class PasswordResetLinkController extends Controller
 
     public const UNAVAILABLE_TITLE = 'Email Delivery Unavailable';
 
-    public const UNAVAILABLE_MESSAGE = 'ប្រព័ន្ធផ្ញើអ៊ីមែលមិនទាន់ដំណើរការនៅពេលនេះទេ។ សូមទាក់ទងអ្នកគ្រប់គ្រងប្រព័ន្ធ (Administrator) ដើម្បីកំណត់ពាក្យសម្ងាត់ឡើងវិញដោយមានការជួយពីអ្នកគ្រប់គ្រង។';
+    public const UNAVAILABLE_MESSAGE = 'ប្រព័ន្ធមិនអាចផ្ញើ Email បានទេ។ សូមទាក់ទងអ្នកគ្រប់គ្រងប្រព័ន្ធ (Administrator) ដើម្បីស្នើសុំកំណត់ពាក្យសម្ងាត់ថ្មី។';
 
     public const REQUEST_RECEIVED_TITLE = 'Request Received';
 
@@ -45,23 +46,63 @@ class PasswordResetLinkController extends Controller
      */
     public static function mailDeliveryAvailable(): bool
     {
+        return self::mailDeliveryProblem() === null;
+    }
+
+    /**
+     * A short, credential-free reason why reset mail delivery is unavailable.
+     */
+    public static function mailDeliveryProblem(): ?string
+    {
         $mailer = (string) config('mail.default', 'log');
 
         if ($mailer === '' || in_array($mailer, ['log', 'null'], true)) {
-            return false;
+            return 'mail_mailer_not_configured';
         }
 
-        if ($mailer === 'smtp' && empty(config('mail.mailers.smtp.host'))) {
-            return false;
+        if ($mailer === 'smtp') {
+            $problem = self::smtpConfigurationProblem();
+
+            if ($problem !== null) {
+                return $problem;
+            }
         }
 
         $from = (string) config('mail.from.address', '');
 
         if ($from === '' || str_ends_with(strtolower($from), '@example.com') || $from === 'hello@example.com') {
-            return false;
+            return 'mail_from_address_invalid';
         }
 
-        return true;
+        return null;
+    }
+
+    /**
+     * Validate the SMTP mailer settings. Returns null when the SMTP
+     * configuration is usable, otherwise a short reason code. The SMTP
+     * password is never read or logged here.
+     */
+    public static function smtpConfigurationProblem(): ?string
+    {
+        $smtp = config('mail.mailers.smtp', []);
+
+        if (empty($smtp['host'])) {
+            return 'smtp_host_missing';
+        }
+
+        $port = $smtp['port'] ?? null;
+
+        if (!is_int($port) || $port < 1 || $port > 65535) {
+            return 'smtp_port_invalid';
+        }
+
+        $encryption = $smtp['encryption'] ?? $smtp['scheme'] ?? null;
+
+        if ($encryption !== null && !in_array($encryption, ['tls', 'ssl'], true)) {
+            return 'smtp_encryption_unsupported';
+        }
+
+        return null;
     }
 
     public function create(): View
@@ -103,6 +144,9 @@ class PasswordResetLinkController extends Controller
         $email = $request->input('email');
 
         if (!self::mailDeliveryAvailable()) {
+            // Diagnostic log only: a short reason code, never credentials or tokens.
+            Log::warning('Password reset email delivery unavailable: ' . (self::mailDeliveryProblem() ?? 'unknown'));
+
             AuditLog::log('PASSWORD_RESET_UNAVAILABLE', 'Authentication', null, null, [
                 'reason' => 'mail_delivery_unavailable',
             ]);

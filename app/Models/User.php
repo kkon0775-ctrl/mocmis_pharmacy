@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
+use App\Notifications\ResetPasswordMail;
 
 class User extends Authenticatable
 {
@@ -232,6 +233,16 @@ class User extends Authenticatable
             'approval_seen_at' => 'datetime',
             'department_approved_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Send the custom reset password email (HTML and plain text versions).
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification($token)
+    {
+        $this->notify(new ResetPasswordMail($token));
     }
 
     /**

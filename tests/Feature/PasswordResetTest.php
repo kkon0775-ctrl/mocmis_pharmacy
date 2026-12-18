@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Mail\PasswordResetMailMessage;
+use App\Notifications\ResetPasswordMail;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
@@ -117,7 +118,7 @@ class PasswordResetTest extends TestCase
         $this->post(route('password.email'), ['email' => $user->email])
             ->assertSessionHas('swal_alert.alert', 'reset_sent');
 
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use (&$token): bool {
+        Notification::assertSentTo($user, ResetPasswordMail::class, function (ResetPasswordMail $notification) use (&$token): bool {
             $token = $notification->token;
 
             return true;
@@ -359,7 +360,7 @@ class PasswordResetTest extends TestCase
         $this->assertSame(Password::RESET_THROTTLED, $second);
     }
 
-    public function test_admin_assisted_reset_generates_a_one_time_temporary_password(): void
+    public function test_admin_assisted_reset_generates_a_single_use_reset_link(): void
     {
         $admin = $this->adminUser();
         $staff = $this->staffUser('help.desu');
@@ -381,26 +382,27 @@ class PasswordResetTest extends TestCase
             ->assertSessionHas('swal.icon', 'success');
 
         $swal = session('swal');
-        $this->assertMatchesRegularExpression('/select-all">([^<]+)</', (string) ($swal['html'] ?? ''), 'The temporary password must be shown once.');
-        preg_match('/select-all">([^<]+)</', (string) $swal['html'], $matches);
-        $temporary = html_entity_decode($matches[1]);
+        $html = (string) ($swal['html'] ?? '');
+        $this->assertStringContainsString('select-all', $html);
 
+        // The reset link is shown to the admin once.
+        preg_match('/reset-password\/([^?\s]+)/', $html, $matches);
+        $token = $matches[1] ?? null;
+        $this->assertNotNull($token, 'The admin must receive the reset link.');
+
+        // Only the hashed token is stored.
+        $rows = DB::table('password_reset_tokens')->where('email', $staff->email)->get();
+        $this->assertCount(1, $rows);
+        $this->assertTrue(Hash::check($token, $rows[0]->token), 'The stored token must be a hash.');
+
+        // The staff password and account data stay unchanged.
         $fresh = $staff->fresh('roles');
-        $this->assertTrue(Hash::check($temporary, $fresh->password));
-        $this->assertFalse(Hash::check(self::OLD_PASSWORD, $fresh->password));
-        $this->assertSame(12, strlen($temporary));
-        $this->assertTrue((bool) preg_match('/[A-Z]/', $temporary));
-        $this->assertTrue((bool) preg_match('/[a-z]/', $temporary));
-        $this->assertTrue((bool) preg_match('/[0-9]/', $temporary));
-        $this->assertTrue((bool) preg_match('/[^A-Za-z0-9]/', $temporary));
-
-        // Account data and approval status are unchanged.
         $this->assertSame($oldRoleIds, $fresh->roles->pluck('id')->all());
         $this->assertSame($oldDepartment, $fresh->department_id);
         $this->assertTrue($fresh->is_active);
         $this->assertSame(User::ACCOUNT_ACTIVE, $fresh->accountStatus());
+        $this->assertTrue(Hash::check(self::OLD_PASSWORD, $fresh->password));
 
-        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $staff->email]);
         $this->assertDatabaseHas('audit_logs', [
             'action' => 'RESET_PASSWORD_ADMIN',
             'record_id' => $staff->id,
@@ -442,5 +444,36 @@ class PasswordResetTest extends TestCase
         $this->assertNotEmpty(RegisteredUserController::passwordMessages()['password.symbols']);
         $this->assertStringContainsString('8–15', file_get_contents(resource_path('views/auth/partials/password-fields.blade.php')));
         $this->assertStringContainsString('passwordOk', file_get_contents(resource_path('views/auth/partials/password-rules-script.blade.php')));
+    }
+    public function test_reset_email_uses_the_custom_html_and_text_views(): void
+    {
+        $user = $this->staffUser('mail.check');
+
+        $notification = new ResetPasswordMail('test-token');
+        $mailable = $notification->toMail($user);
+
+        $this->assertInstanceOf(PasswordResetMailMessage::class, $mailable);
+        $this->assertSame('OMCMIS Pharmacy – Password Reset Request', $mailable->subject);
+        $this->assertStringContainsString('/reset-password/test-token', (string) $mailable->actionUrl);
+        $this->assertSame('emails.reset-password-html', $mailable->view);
+        $this->assertSame('emails.reset-password-plain', $mailable->textView);
+        $this->assertTrue(view()->exists('emails.reset-password-html'));
+        $this->assertTrue(view()->exists('emails.reset-password-plain'));
+    }
+    public function test_a_user_with_manage_permission_cannot_reset_an_admin_account(): void
+    {
+        $actor = $this->staffUser('manage.actor');
+        $actor->roles()->attach($this->role('manage.actor', ['users.manage'])->id);
+        $actor = $actor->fresh();
+
+        $adminTarget = $this->adminUser();
+
+        $this->actingAs($actor)
+            ->from(route('users.index'))
+            ->post(route('users.reset-password', $adminTarget))
+            ->assertRedirect(route('users.index'))
+            ->assertSessionHas('swal.icon', 'error');
+
+        $this->assertTrue(Hash::check(self::OLD_PASSWORD, $adminTarget->fresh()->password));
     }
 }
