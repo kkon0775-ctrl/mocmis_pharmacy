@@ -71,6 +71,40 @@ class RegisteredUserController extends Controller
     }
 
     /**
+     * Shared password rules for registration, reset password and admin forms.
+     *
+     * @return array<int, mixed>
+     */
+    public static function passwordRules(): array
+    {
+        return [
+            'required',
+            'confirmed',
+            Rules\Password::min(8)->max(15)->mixedCase()->numbers()->symbols(),
+        ];
+    }
+
+    /**
+     * Khmer password validation messages shared by the same forms.
+     *
+     * @return array<string, string>
+     */
+    public static function passwordMessages(): array
+    {
+        return [
+            'password.required'      => 'សូមបញ្ចូលពាក្យសម្ងាត់',
+            'password.confirmed'     => 'ការបញ្ជាក់ពាក្យសម្ងាត់មិនត្រូវគ្នាឡើយ',
+            'password.min'           => 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច 8 តួអក្សរ។',
+            'password.max'           => 'ពាក្យសម្ងាត់មិនត្រូវលើសពី 15 តួអក្សរឡើយ។',
+            'password.letters'       => 'ពាក្យសម្ងាត់ត្រូវមានអក្សរយ៉ាងតិចមួយ។',
+            'password.mixed'         => 'ពាក្យសម្ងាត់ត្រូវមានអក្សរធំ (A–Z) និងអក្សរតូច (a–z) យ៉ាងតិចមួយ។',
+            'password.numbers'       => 'ពាក្យសម្ងាត់ត្រូវមានលេខយ៉ាងតិចមួយ (0–9)។',
+            'password.symbols'       => 'ពាក្យសម្ងាត់ត្រូវមានសញ្ញាពិសេសយ៉ាងតិចមួយ (ឧ. @, #, !, $, %)។',
+            'password.uncompromised' => 'ពាក្យសម្ងាត់នេះលេចធ្លោរួចហើយ។ សូមជ្រើសរើសពាក្យសម្ងាត់ផ្សេង។',
+        ];
+    }
+
+    /**
      * Validation rules for a profile photo.
      *
      * The photo must be a real image (JPG, JPEG, PNG or WEBP), not only a
@@ -189,7 +223,7 @@ class RegisteredUserController extends Controller
             'department_id' => $departmentsAvailable
                 ? ['required', 'integer', Rule::exists('departments', 'id')->where('is_active', true)]
                 : ['nullable'],
-            'password'      => ['required', 'confirmed', Rules\Password::min(8)->max(15)->mixedCase()->numbers()->symbols()],
+            'password'      => self::passwordRules(),
         ], array_merge(self::profileMessages(), [
             'name.required'          => 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នក',
             'employee_id.required'   => 'សូមបញ្ចូលលេខសម្គាល់បុគ្គលិក (Employee ID)។',
@@ -202,16 +236,7 @@ class RegisteredUserController extends Controller
             'username.unique'        => 'ឈ្មោះគណនីនេះត្រូវបានប្រើប្រាស់រួចហើយ។',
             'department_id.required' => 'សូមជ្រើសរើសផ្នែករបស់អ្នក',
             'department_id.exists'   => 'ផ្នែកដែលបានជ្រើសរើសមិនមានក្នុងប្រព័ន្ធទេ',
-            'password.required'      => 'សូមបញ្ចូលពាក្យសម្ងាត់',
-            'password.confirmed'     => 'ការបញ្ជាក់ពាក្យសម្ងាត់មិនត្រូវគ្នាឡើយ',
-            'password.min'           => 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច 8 តួអក្សរ។',
-            'password.max'           => 'ពាក្យសម្ងាត់មិនត្រូវលើសពី 15 តួអក្សរឡើយ។',
-            'password.letters'       => 'ពាក្យសម្ងាត់ត្រូវមានអក្សរយ៉ាងតិចមួយ។',
-            'password.mixed'         => 'ពាក្យសម្ងាត់ត្រូវមានអក្សរធំ (A–Z) និងអក្សរតូច (a–z) យ៉ាងតិចមួយ។',
-            'password.numbers'       => 'ពាក្យសម្ងាត់ត្រូវមានលេខយ៉ាងតិចមួយ (0–9)។',
-            'password.symbols'       => 'ពាក្យសម្ងាត់ត្រូវមានសញ្ញាពិសេសយ៉ាងតិចមួយ (ឧ. @, #, !, $, %)។',
-            'password.uncompromised' => 'ពាក្យសម្ងាត់នេះលេចធ្លោរួចហើយ។ សូមជ្រើសរើសពាក្យសម្ងាត់ផ្សេង។',
-        ]));
+        ]) + self::passwordMessages());
 
         // Build the complete address on the server with the fixed domain.
         $email = self::buildEmail($validated['email_local']);

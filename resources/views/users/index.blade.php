@@ -217,6 +217,20 @@
                                             </form>
                                         @endif
 
+                                        @if(!$isSelf)
+                                        <form action="{{ route('users.reset-password', $user) }}" method="POST" class="inline"
+                                              data-swal-confirm data-swal-icon="warning"
+                                              data-swal-title="Reset Password?"
+                                              data-swal-text="ប្រព័ន្ធនឹងបង្កើតពាក្យសម្ងាត់បណ្តោះអាសន្នថ្មី និងបង្ហាញវាតែម្តង។ តួនាទី ផ្នែក និងស្ថានភាពគណនីនឹងមិនផ្លាស់ប្តូរឡើយ។"
+                                              data-swal-confirm-text="Reset" data-swal-cancel-text="Cancel" data-swal-color="#2563eb">
+                                            @csrf
+                                            <button type="submit" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 active:scale-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                                                    title="កំណត់ពាក្យសម្ងាត់ឡើងវិញ (Reset Password)" aria-label="កំណត់ពាក្យសម្ងាត់ឡើងវិញ (Reset Password)">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                                            </button>
+                                        </form>
+                                        @endif
+
                                         <a href="{{ route('users.show', $user) }}"
                                            class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                                            title="មើលលម្អិត (View Details)" aria-label="មើលលម្អិត (View Details)">

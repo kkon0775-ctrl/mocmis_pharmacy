@@ -208,6 +208,8 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         Route::post('/users/{user}/approve', [UserController::class, 'approve'])->name('users.approve');
         Route::post('/users/{user}/suspend', [UserController::class, 'suspend'])->name('users.suspend');
         Route::post('/users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+        // Admin-assisted password reset when staff cannot receive email.
+        Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
         Route::resource('users', UserController::class);
     });
 

@@ -226,7 +226,7 @@
                             <label for="password" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                                 {{ __('ពាក្យសម្ងាត់ (Password)') }} <span class="text-rose-500">*</span>
                             </label>
-                            <a href="#" @click.prevent="showForgotNotice()" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                            <a href="{{ route('password.request') }}" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                                 {{ __('ភ្លេចពាក្យសម្ងាត់?') }}
                             </a>
                         </div>
@@ -697,12 +697,20 @@
                 fillDemo(u, p) {
                     this.loginInput = u;
                     this.passwordInput = p;
-                },
-                showForgotNotice() {
-                    alert('សម្រាប់បុគ្គលិកដែលភ្លេចពាក្យសម្ងាត់ សូមទាក់ទងអ្នកគ្រប់គ្រងប្រព័ន្ធ (IT Administrator) នៃមន្ទីរពេទ្យបង្អែក ខេត្តឧត្តរមានជ័យ ដើម្បីកំណត់ពាក្យសម្ងាត់ថ្មីឡើងវិញ។');
                 }
             }
         }
+    </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            @if (session('swal_alert'))
+                window.setTimeout(function () {
+                    if (window.Swal && typeof window.Swal.fire === 'function') {
+                        window.Swal.fire(@json(session('swal_alert')));
+                    }
+                }, 150);
+            @endif
+        });
     </script>
 </body>
 </html>
