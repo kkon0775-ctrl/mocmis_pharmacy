@@ -50,7 +50,7 @@ $root = dirname(__DIR__);
 $artisan = escapeshellarg($root . '/artisan');
 $php = escapeshellarg(PHP_BINARY);
 
-foreach (['config:cache', 'route:cache', 'event:cache'] as $command) {
+foreach (['config:cache', 'event:cache'] as $command) {
     passthru($php . ' ' . $artisan . ' ' . $command, $status);
 
     if ($status !== 0) {
