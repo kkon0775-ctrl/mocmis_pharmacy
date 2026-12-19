@@ -23,7 +23,6 @@ $dirs = [
     $storage . '/framework/sessions',
     $storage . '/logs',
     $storage . '/app/public',
-    '/tmp/laravel-cache',
 ];
 
 foreach ($dirs as $dir) {

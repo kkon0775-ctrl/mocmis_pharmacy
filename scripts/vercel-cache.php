@@ -33,8 +33,7 @@ if ($compiled !== '' && !is_dir($compiled)) {
 if ($isVercel) {
     $defaults = [
         'SESSION_DRIVER' => 'cookie',
-        'CACHE_STORE' => 'file',
-        'CACHE_PATH' => '/tmp/laravel-cache',
+        'CACHE_STORE' => 'array',
         'LOG_CHANNEL' => 'stderr',
         'VIEW_COMPILED_PATH' => '/tmp/storage/framework/views',
     ];

@@ -41,8 +41,7 @@
     "env": {
         "APP_ENV": "production",
         "VIEW_COMPILED_PATH": "/tmp/storage/framework/views",
-        "CACHE_STORE": "file",
-        "CACHE_PATH": "/tmp/laravel-cache",
+        "CACHE_STORE": "array",
         "SESSION_DRIVER": "cookie",
         "LOG_CHANNEL": "stderr"
     }
