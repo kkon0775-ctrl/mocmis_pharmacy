@@ -95,7 +95,7 @@
 
                 <div>
                     <label for="email" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                        {{ __('អ៊ីមែលបុគ្គលិក (Staff Email)') }} <span class="text-rose-500">*</span>
+                        {{ __('អាសយដ្ឋានអ៊ីមែល (Email)') }} <span class="text-rose-500">*</span>
                     </label>
                     <div class="relative">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -109,7 +109,7 @@
                             required
                             maxlength="255"
                             autocomplete="email"
-                            placeholder="name{{ $emailDomain }}"
+                            placeholder="example@gmail.com"
                             class="w-full pl-11 pr-4 py-3 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
                         >
                     </div>

@@ -58,7 +58,7 @@ class ProfileController extends Controller
         $user = Auth::user();
 
         $request->merge([
-            'email_local' => RegisteredUserController::normalizeEmailLocal((string) $request->input('email_local')),
+            'email' => RegisteredUserController::normalizeEmail((string) $request->input('email')),
         ]);
 
         $oldUserData = [
@@ -72,16 +72,20 @@ class ProfileController extends Controller
 
         $validated = $request->validate([
             'name'          => ['required', 'string', 'max:255'],
-            'email_local'   => RegisteredUserController::emailLocalRules($user->id),
+            'email'         => RegisteredUserController::emailRules($user->id),
             'phone_number'  => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{6,30}$/'],
             'gender'        => ['nullable', Rule::in(User::GENDERS)],
             'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01'],
             'profile_photo' => RegisteredUserController::photoRules(false),
         ], RegisteredUserController::profileMessages());
 
-        // Whitelist only the personal profile fields. The email gets the fixed domain.
-        $userData = Arr::only($validated, ['name', 'phone_number', 'gender', 'date_of_birth']);
-        $userData['email'] = RegisteredUserController::buildEmail($validated['email_local']);
+        // Whitelist only the personal profile fields.
+        $userData = Arr::only($validated, ['name', 'email', 'phone_number', 'gender', 'date_of_birth']);
+
+        // Keep an existing email address exactly as stored when the user did not change it.
+        if (mb_strtolower(trim((string) $user->email)) === $userData['email']) {
+            $userData['email'] = $user->email;
+        }
 
         $oldPhoto = $user->profile_photo;
         $newPhoto = null;

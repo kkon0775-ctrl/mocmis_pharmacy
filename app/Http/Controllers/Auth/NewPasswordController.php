@@ -37,7 +37,6 @@ class NewPasswordController extends Controller
         return view('auth.reset-password', [
             'token' => $token,
             'email' => mb_strtolower(trim((string) $request->query('email', ''))),
-            'emailDomain' => RegisteredUserController::EMAIL_DOMAIN,
         ]);
     }
 
@@ -54,13 +53,6 @@ class NewPasswordController extends Controller
                 'string',
                 'email',
                 'max:255',
-                function (string $attribute, $value, \Closure $fail): void {
-                    $domain = RegisteredUserController::EMAIL_DOMAIN;
-
-                    if (!str_ends_with(mb_strtolower((string) $value), $domain)) {
-                        $fail('សូមប្រើអ៊ីមែលបុគ្គលិកដែលមានដែន ' . $domain . '។');
-                    }
-                },
             ],
             'password' => RegisteredUserController::passwordRules(),
         ], array_merge(RegisteredUserController::passwordMessages(), [
@@ -70,8 +62,18 @@ class NewPasswordController extends Controller
             'email.max' => 'អ៊ីមែលមិនត្រូវលើសពី 255 តួអក្សរឡើយ។',
         ]));
 
+        // Use the stored email address for the broker lookup, so older records
+        // with upper-case letters still work. The input email stays normalized.
+        $storedEmail = User::whereRaw('LOWER(email) = ?', [$request->input('email')])->value('email')
+            ?? $request->input('email');
+
         $status = Password::reset(
-            $request->only('email', 'token', 'password', 'password_confirmation'),
+            [
+                'email' => $storedEmail,
+                'token' => $request->input('token'),
+                'password' => $request->input('password'),
+                'password_confirmation' => $request->input('password_confirmation'),
+            ],
             function (User $user, string $password): void {
                 // Save only the new password hash and a new remember token.
                 $user->forceFill([

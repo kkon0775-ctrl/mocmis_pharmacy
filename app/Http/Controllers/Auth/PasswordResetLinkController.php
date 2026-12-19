@@ -13,7 +13,7 @@ use Illuminate\View\View;
 use Throwable;
 
 /**
- * Sends a secure, single-use, 15 minute password reset link to a staff email.
+ * Sends a secure, single-use, 15 minute password reset link to a registered email.
  *
  * The response never says whether an email exists, so the page cannot be used
  * to list accounts. When mail delivery is not configured, no token is created
@@ -68,6 +68,14 @@ class PasswordResetLinkController extends Controller
             }
         }
 
+        if ($mailer === 'resend') {
+            $resendKey = trim((string) config('services.resend.key', ''));
+
+            if ($resendKey === '') {
+                return 'resend_api_key_missing';
+            }
+        }
+
         $from = (string) config('mail.from.address', '');
 
         if ($from === '' || str_ends_with(strtolower($from), '@example.com') || $from === 'hello@example.com') {
@@ -109,7 +117,6 @@ class PasswordResetLinkController extends Controller
     {
         return view('auth.forgot-password', [
             'mailAvailable' => self::mailDeliveryAvailable(),
-            'emailDomain' => RegisteredUserController::EMAIL_DOMAIN,
         ]);
     }
 
@@ -125,15 +132,6 @@ class PasswordResetLinkController extends Controller
                 'string',
                 'email',
                 'max:255',
-                function (string $attribute, $value, \Closure $fail): void {
-                    $email = mb_strtolower((string) $value);
-                    $domain = RegisteredUserController::EMAIL_DOMAIN;
-                    $local = substr($email, 0, -strlen($domain));
-
-                    if (!str_ends_with($email, $domain) || $local === '') {
-                        $fail('សូមបញ្ចូលអ៊ីមែលបុគ្គលិកដែលប្រើដែន ' . $domain . ' ប៉ុណ្ណោះ។');
-                    }
-                },
             ],
         ], [
             'email.required' => 'សូមបញ្ចូលអ៊ីមែលរបស់អ្នក។',
@@ -161,7 +159,7 @@ class PasswordResetLinkController extends Controller
                 ]);
         }
 
-        $user = User::where('email', $email)->first();
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
 
         // Always answer the same way for a known and an unknown email.
         if ($user === null) {
@@ -176,7 +174,7 @@ class PasswordResetLinkController extends Controller
         }
 
         try {
-            $status = Password::sendResetLink(['email' => $email]);
+            $status = Password::sendResetLink(['email' => $user->email]);
         } catch (Throwable $e) {
             // Do not show the transport error to the user. It may include server details.
             report($e);
@@ -203,6 +201,24 @@ class PasswordResetLinkController extends Controller
                     'icon' => 'info',
                     'title' => self::THROTTLE_TITLE,
                     'text' => self::THROTTLE_MESSAGE,
+                ]);
+        }
+
+        // Never say that an email was sent when the broker did not confirm it.
+        if ($status !== Password::RESET_LINK_SENT) {
+            Log::warning('Password reset email was not sent: status=' . (string) $status);
+
+            AuditLog::log('PASSWORD_RESET_UNAVAILABLE', 'Authentication', $user->id, null, [
+                'reason' => 'mail_not_delivered',
+            ]);
+
+            return back()
+                ->withInput(['email' => $email])
+                ->with('swal_alert', [
+                    'alert' => 'reset_unavailable',
+                    'icon' => 'warning',
+                    'title' => self::UNAVAILABLE_TITLE,
+                    'text' => self::UNAVAILABLE_MESSAGE,
                 ]);
         }
 

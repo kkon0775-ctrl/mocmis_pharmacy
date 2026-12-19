@@ -76,7 +76,7 @@
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                             {{ __('អ៊ីមែល (Email Address)') }} <span class="text-rose-500">*</span>
                         </label>
-                        <input type="email" name="email" value="{{ old('email') }}" required placeholder="ឧ. vibol.chea@omcmis.gov.kh"
+                        <input type="email" name="email" value="{{ old('email') }}" required placeholder="ឧ. name@gmail.com"
                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none @error('email') border-rose-500 @enderror">
                         @error('email')
                         <p class="text-xs text-rose-500 mt-1 font-semibold">{{ $message }}</p>

@@ -34,7 +34,7 @@
 </head>
 
 <body class="bg-slate-50 dark:bg-slate-950 font-sans antialiased text-slate-800 dark:text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white relative overflow-x-hidden transition-colors duration-200"
-      x-data="{ ...window.omcmisPasswordFields(), emailError: '', validateEmail(input) { let value = (input.value || '').toLowerCase(); input.value = value; if (value.includes('@')) { this.emailError = 'សូមមិនត្រូវដាក់ @ ឬឈ្មោះដែនផ្សេងឡើយ។ បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. sakc) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។'; return; } if (value !== '' && !/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(value)) { this.emailError = 'ឈ្មោះអ៊ីមែលអាចមានតែអក្សរឡាតាំងតូច លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ។'; return; } this.emailError = ''; }, dept: '{{ old('department_id') }}', photoPreview: null, photoName: '', previewPhoto(event) { const input = event.target; const file = input.files[0]; if (!file) { this.photoPreview = null; this.photoName = ''; return; } const allowed = ['image/jpeg', 'image/png', 'image/webp']; if (!allowed.includes(file.type)) { input.value = ''; this.photoPreview = null; this.photoName = ''; this.photoError('Invalid File Type', 'រូបថត Profile ត្រូវតែជា JPG, JPEG, PNG ឬ WEBP ប៉ុណ្ណោះ។'); return; } if (file.size > 2 * 1024 * 1024) { input.value = ''; this.photoPreview = null; this.photoName = ''; this.photoError('File Too Large', 'រូបថត Profile មិនត្រូវលើសពី 2 MB ឡើយ។'); return; } this.photoName = file.name; const reader = new FileReader(); reader.onload = e => { this.photoPreview = e.target.result; }; reader.readAsDataURL(file); }, photoError(title, text) { if (window.Swal?.fire) { window.Swal.fire({ icon: 'error', title: title, text: text, confirmButtonColor: '#e11d48' }); } else { alert(text); } } }">
+      x-data="{ ...window.omcmisPasswordFields(), emailError: '', validateEmail(input) { let value = (input.value || '').trim().toLowerCase(); input.value = value; if (value !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { this.emailError = 'អាសយដ្ឋានអ៊ីមែលមិនត្រឹមត្រូវឡើយ។'; return; } this.emailError = ''; }, dept: '{{ old('department_id') }}', photoPreview: null, photoName: '', previewPhoto(event) { const input = event.target; const file = input.files[0]; if (!file) { this.photoPreview = null; this.photoName = ''; return; } const allowed = ['image/jpeg', 'image/png', 'image/webp']; if (!allowed.includes(file.type)) { input.value = ''; this.photoPreview = null; this.photoName = ''; this.photoError('Invalid File Type', 'រូបថត Profile ត្រូវតែជា JPG, JPEG, PNG ឬ WEBP ប៉ុណ្ណោះ។'); return; } if (file.size > 2 * 1024 * 1024) { input.value = ''; this.photoPreview = null; this.photoName = ''; this.photoError('File Too Large', 'រូបថត Profile មិនត្រូវលើសពី 2 MB ឡើយ។'); return; } this.photoName = file.name; const reader = new FileReader(); reader.onload = e => { this.photoPreview = e.target.result; }; reader.readAsDataURL(file); }, photoError(title, text) { if (window.Swal?.fire) { window.Swal.fire({ icon: 'error', title: title, text: text, confirmButtonColor: '#e11d48' }); } else { alert(text); } } }">
 
     <!-- Ambient Subtle Background Glows -->
     <div class="fixed top-0 left-0 w-120 h-120 bg-blue-500/10 dark:bg-blue-500/15 rounded-full blur-[140px] pointer-events-none"></div>
@@ -167,39 +167,32 @@
                     </div>
                 </div>
 
-                <!-- Email (fixed domain @omcmis.gov.kh) -->
+                <!-- Email (personal email address) -->
                 <div>
-                    <label for="email_local" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                        {{ __('អាសយដ្ឋានអ៊ីមែល (Email)') }} <span class="text-rose-500">*</span>
+                    <label for="email" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        {{ __('អាសយដ្ឋានអ៊ីមែល (PERSONAL EMAIL)') }} <span class="text-rose-500">*</span>
                     </label>
-                    <div class="flex w-full">
-                        <input
-                            id="email_local"
-                            type="text"
-                            name="email_local"
-                            value="{{ old('email_local') }}"
-                            required
-                            maxlength="64"
-                            pattern="[a-z0-9]+([._-][a-z0-9]+)*"
-                            autocomplete="off"
-                            inputmode="email"
-                            x-ref="emailInput"
-                            x-init="validateEmail($el)"
-                            @input="validateEmail($el)"
-                            placeholder="name"
-                            title="{{ __('ឈ្មោះអ៊ីមែល: អក្សរឡាតាំងតូច លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ') }}"
-                            class="flex-1 min-w-0 px-4 py-2.5 text-sm font-mono bg-slate-50 dark:bg-slate-800/80 border rounded-l-xl border-r-0 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
-                            :class="emailError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-300 dark:border-slate-700'"
-                        >
-                        <span class="inline-flex items-center px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-mono font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-r-xl select-none whitespace-nowrap shrink-0" aria-readonly="true">
-                            {{ '@omcmis.gov.kh' }}
-                        </span>
-                    </div>
+                    <input
+                        id="email"
+                        type="email"
+                        name="email"
+                        value="{{ old('email') }}"
+                        required
+                        maxlength="255"
+                        autocomplete="email"
+                        inputmode="email"
+                        x-ref="emailInput"
+                        x-init="validateEmail($el)"
+                        @input="validateEmail($el)"
+                        placeholder="Enter your personal email address"
+                        class="w-full px-4 py-2.5 text-sm font-mono bg-slate-50 dark:bg-slate-800/80 border rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all shadow-xs"
+                        :class="emailError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-300 dark:border-slate-700'"
+                    >
                     <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        {{ __('បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. name) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។') }}
+                        {{ __('ប្រើអ៊ីមែលផ្ទាល់ខ្លួនរបស់អ្នក ដូចជា name@gmail.com, name@outlook.com ឬ name@yahoo.com។') }}
                     </p>
                     <p x-show="emailError" x-text="emailError" x-cloak class="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-start gap-1.5" role="alert"></p>
-                    @error('email_local')
+                    @error('email')
                         <p class="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
                     @enderror
                 </div>

@@ -115,7 +115,7 @@ class AccountApprovalTest extends TestCase
             'gender' => 'female',
             'date_of_birth' => '1996-02-10',
             'phone_number' => '012345678',
-            'email_local' => 'new.staff',
+            'email' => 'New.Staff@Gmail.com',
             'username' => 'new.staff',
             'department_id' => $department->id,
             'password' => self::PASSWORD,
@@ -125,7 +125,7 @@ class AccountApprovalTest extends TestCase
         $response->assertRedirect(route('login'));
         $response->assertSessionHas('info', AuthenticatedSessionController::PENDING_APPROVAL_MESSAGE);
 
-        $user = User::where('email', 'new.staff@omcmis.gov.kh')->firstOrFail();
+        $user = User::where('email', 'new.staff@gmail.com')->firstOrFail();
         $response->assertSessionHas('pending_account_id', $user->id);
 
         $this->assertFalse((bool) $user->is_active);

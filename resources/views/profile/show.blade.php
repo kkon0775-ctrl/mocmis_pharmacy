@@ -24,14 +24,10 @@
         photoPreview: '{{ $user->profile_photo_url }}',
         emailError: '',
         validateEmail(input) {
-            let value = (input.value || '').toLowerCase();
+            let value = (input.value || '').trim().toLowerCase();
             input.value = value;
-            if (value.includes('@')) {
-                this.emailError = 'សូមមិនត្រូវដាក់ @ ឬឈ្មោះដែនផ្សេងឡើយ។ បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. sakc) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។';
-                return;
-            }
-            if (value !== '' && !/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(value)) {
-                this.emailError = 'ឈ្មោះអ៊ីមែលអាចមានតែអក្សរឡាតាំងតូច លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ។';
+            if (value !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+                this.emailError = 'អាសយដ្ឋានអ៊ីមែលមិនត្រឹមត្រូវឡើយ។';
                 return;
             }
             this.emailError = '';
@@ -152,36 +148,19 @@
                     </div>
 
                     <div>
-                        <label for="profile_email_local" class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                            {{ __('អ៊ីមែល') }} <span class="text-rose-500">*</span>
+                        <label for="profile_email" class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                            {{ __('អាសយដ្ឋានអ៊ីមែល (PERSONAL EMAIL)') }} <span class="text-rose-500">*</span>
                         </label>
-                        @php
-                            $fixedEmailDomain = \App\Http\Controllers\Auth\RegisteredUserController::EMAIL_DOMAIN;
-                            $currentEmailIsFixed = \Illuminate\Support\Str::endsWith(strtolower((string) $user->email), $fixedEmailDomain);
-                            $emailLocalDefault = $currentEmailIsFixed
-                                ? \Illuminate\Support\Str::beforeLast(strtolower((string) $user->email), '@')
-                                : '';
-                        @endphp
-                        <div class="flex w-full">
-                            <input id="profile_email_local" type="text" name="email_local" value="{{ old('email_local', $emailLocalDefault) }}" required
-                                   maxlength="64" pattern="[a-z0-9]+([._-][a-z0-9]+)*" autocomplete="off" inputmode="email" placeholder="name"
-                                   x-init="validateEmail($el)" @input="validateEmail($el)"
-                                   class="flex-1 min-w-0 px-3.5 py-2 rounded-l-xl border border-r-0 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                   :class="emailError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-200 dark:border-slate-700'">
-                            <span class="inline-flex items-center px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-sm font-mono font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-r-xl select-none whitespace-nowrap shrink-0" aria-readonly="true">
-                                {{ '@omcmis.gov.kh' }}
-                            </span>
-                        </div>
-                        @if(!$currentEmailIsFixed)
-                            <p class="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
-                                {{ __('អ៊ីមែលបច្ចុប្បន្ន:') }} <span class="font-mono">{{ $user->email }}</span> — {{ __('សូមបញ្ចូលឈ្មោះអ៊ីមែលថ្មីសម្រាប់ @omcmis.gov.kh') }}
-                            </p>
-                        @endif
+                        <input id="profile_email" type="email" name="email" value="{{ old('email', $user->email) }}" required
+                               maxlength="255" autocomplete="email" inputmode="email" placeholder="Enter your personal email address"
+                               x-init="validateEmail($el)" @input="validateEmail($el)"
+                               class="w-full px-3.5 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                               :class="emailError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-200 dark:border-slate-700'">
                         <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                            {{ __('បញ្ចូលតែឈ្មោះអ៊ីមែល (ឧ. name) ប្រព័ន្ធនឹងបន្ថែម @omcmis.gov.kh ដោយស្វ័យប្រវត្តិ។') }}
+                            {{ __('ប្រើអ៊ីមែលផ្ទាល់ខ្លួនរបស់អ្នក ដូចជា name@gmail.com, name@outlook.com ឬ name@yahoo.com។') }}
                         </p>
                         <p x-show="emailError" x-text="emailError" x-cloak class="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400" role="alert"></p>
-                        @error('email_local')
+                        @error('email')
                             <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
                         @enderror
                     </div>

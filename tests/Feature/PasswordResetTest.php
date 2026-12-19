@@ -141,7 +141,9 @@ class PasswordResetTest extends TestCase
     {
         $this->get(route('password.request'))
             ->assertOk()
-            ->assertSee('@omcmis.gov.kh')
+            ->assertSee('name="email"', false)
+            ->assertSee('example@gmail.com')
+            ->assertDontSee('@omcmis.gov.kh')
             ->assertSee(route('password.email'), false)
             ->assertSee('Administrator Assisted Reset');
     }
@@ -172,12 +174,30 @@ class PasswordResetTest extends TestCase
         $this->assertDatabaseCount('password_reset_tokens', 0);
     }
 
-    public function test_email_outside_the_staff_domain_is_rejected(): void
+    public function test_personal_email_addresses_are_accepted_for_forgot_password(): void
     {
         Notification::fake();
 
-        $this->post(route('password.email'), ['email' => 'someone@gmail.com'])
-            ->assertSessionHasErrors('email');
+        foreach ([
+            'gmail.user@gmail.com',
+            'outlook.user@outlook.com',
+            'yahoo.user@yahoo.com',
+            'other.user@company.kh',
+        ] as $index => $email) {
+            $user = $this->staffUser('personal' . $index, ['email' => $email]);
+            $token = $this->requestToken($user);
+            $this->assertNotEmpty($token);
+        }
+    }
+
+    public function test_invalid_email_format_is_rejected_for_forgot_password(): void
+    {
+        Notification::fake();
+
+        foreach (['', 'not-an-email', 'name@', '@gmail.com', 'name gmail.com'] as $bad) {
+            $this->post(route('password.email'), ['email' => $bad])
+                ->assertSessionHasErrors('email');
+        }
 
         Notification::assertNothingSent();
         $this->assertDatabaseCount('password_reset_tokens', 0);
@@ -475,5 +495,67 @@ class PasswordResetTest extends TestCase
             ->assertSessionHas('swal.icon', 'error');
 
         $this->assertTrue(Hash::check(self::OLD_PASSWORD, $adminTarget->fresh()->password));
+    }
+
+    public function test_resend_mailer_requires_an_api_key(): void
+    {
+        config(['mail.default' => 'resend', 'services.resend.key' => null]);
+
+        $this->assertSame('resend_api_key_missing', PasswordResetLinkController::mailDeliveryProblem());
+        $this->assertFalse(PasswordResetLinkController::mailDeliveryAvailable());
+
+        config(['services.resend.key' => 're_test_key']);
+
+        $this->assertNull(PasswordResetLinkController::mailDeliveryProblem());
+        $this->assertTrue(PasswordResetLinkController::mailDeliveryAvailable());
+    }
+
+    public function test_resend_delivery_failure_is_reported_as_unavailable_and_not_sent(): void
+    {
+        $user = $this->staffUser('resend.fail', ['email' => 'resend.fail@gmail.com']);
+
+        config([
+            'mail.default' => 'resend',
+            'services.resend.key' => 're_test_key',
+        ]);
+
+        Notification::fake();
+
+        Password::shouldReceive('sendResetLink')
+            ->once()
+            ->andThrow(new \RuntimeException('Resend testing mode recipient restriction'));
+
+        $this->post(route('password.email'), ['email' => $user->email])
+            ->assertSessionHas('swal_alert.alert', 'reset_unavailable')
+            ->assertSessionHas('swal_alert.title', PasswordResetLinkController::UNAVAILABLE_TITLE);
+
+        Notification::assertNothingSent();
+        $this->assertDatabaseCount('password_reset_tokens', 0);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'PASSWORD_RESET_UNAVAILABLE',
+            'record_id' => $user->id,
+        ]);
+    }
+
+    public function test_unconfirmed_reset_delivery_is_not_reported_as_sent(): void
+    {
+        $user = $this->staffUser('resend.status', ['email' => 'resend.status@outlook.com']);
+
+        config([
+            'mail.default' => 'resend',
+            'services.resend.key' => 're_test_key',
+        ]);
+
+        Notification::fake();
+
+        Password::shouldReceive('sendResetLink')
+            ->once()
+            ->andReturn(Password::INVALID_USER);
+
+        $this->post(route('password.email'), ['email' => $user->email])
+            ->assertSessionHas('swal_alert.alert', 'reset_unavailable');
+
+        Notification::assertNothingSent();
+        $this->assertDatabaseCount('password_reset_tokens', 0);
     }
 }

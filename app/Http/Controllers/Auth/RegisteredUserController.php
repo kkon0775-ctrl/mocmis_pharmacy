@@ -19,45 +19,31 @@ use Throwable;
 
 class RegisteredUserController extends Controller
 {
-    /** Fixed email domain for staff accounts. */
-    public const EMAIL_DOMAIN = '@omcmis.gov.kh';
-
-    /** Allowed form of the email local part: lowercase letters, digits, dot, underscore and hyphen. */
-    public const EMAIL_LOCAL_REGEX = '/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/';
-
     /**
-     * Normalize the local part of the email address.
+     * Normalize an email address: remove extra spaces and use lower case.
      */
-    public static function normalizeEmailLocal(string $value): string
+    public static function normalizeEmail(string $value): string
     {
-        return strtolower(trim($value));
+        return mb_strtolower(trim($value), 'UTF-8');
     }
 
     /**
-     * Build the complete email address from a local part.
-     */
-    public static function buildEmail(string $local): string
-    {
-        return self::normalizeEmailLocal($local) . self::EMAIL_DOMAIN;
-    }
-
-    /**
-     * Validation rules for the email local part.
+     * Validation rules for a personal email address.
      *
-     * The server builds the complete address and checks its uniqueness.
-     * A full email address, or another domain, fails the regex rule.
+     * Any valid email domain is accepted. The normalized address must be
+     * unique in the users table.
      *
      * @return array<int, mixed>
      */
-    public static function emailLocalRules(?int $ignoreUserId = null): array
+    public static function emailRules(?int $ignoreUserId = null): array
     {
         return [
             'required',
             'string',
-            'max:64',
-            'regex:' . self::EMAIL_LOCAL_REGEX,
+            'email',
+            'max:255',
             function (string $attribute, $value, \Closure $fail) use ($ignoreUserId): void {
-                $query = User::where('email', self::buildEmail((string) $value));
+                $query = User::whereRaw('LOWER(email) = ?', [self::normalizeEmail((string) $value)]);
 
                 if ($ignoreUserId !== null) {
                     $query->where('id', '!=', $ignoreUserId);
@@ -162,10 +148,11 @@ class RegisteredUserController extends Controller
             'date_of_birth.after'       => 'សូមបញ្ចូលថ្ងៃខែឆ្នាំកំណើតឱ្យបានត្រឹមត្រូវ។',
             'phone_number.required'     => 'សូមបញ្ចូលលេខទូរស័ព្ទរបស់អ្នក។',
             'phone_number.regex'        => 'លេខទូរស័ព្ទមិនត្រឹមត្រូវឡើយ។',
-            'email_local.required'      => 'សូមបញ្ចូលឈ្មោះអ៊ីមែល (ផ្នែកខាងមុខ @omcmis.gov.kh)។',
-            'email_local.string'        => 'ឈ្មោះអ៊ីមែលមិនត្រឹមត្រូវឡើយ។',
-            'email_local.max'           => 'ឈ្មោះអ៊ីមែលមិនត្រូវលើសពី 64 តួអក្សរឡើយ។',
-            'email_local.regex'         => 'ឈ្មោះអ៊ីមែលអាចមានតែអក្សរឡាតាំងតូច លេខ សញ្ញាចុច និងសញ្ញាគូសប៉ុណ្ណោះ។ សូមមិនត្រូវដាក់ @ ឬឈ្មោះដែនផ្សេងឡើយ។',
+            'email.required'            => 'សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែលរបស់អ្នក។',
+            'email.string'              => 'អាសយដ្ឋានអ៊ីមែលមិនត្រឹមត្រូវឡើយ។',
+            'email.email'               => 'អាសយដ្ឋានអ៊ីមែលមិនត្រឹមត្រូវឡើយ។',
+            'email.max'                 => 'អ៊ីមែលមិនត្រូវលើសពី 255 តួអក្សរឡើយ។',
+            'email.unique'              => 'អ៊ីមែលនេះត្រូវបានប្រើប្រាស់រួចហើយ។',
         ];
     }
 
@@ -206,7 +193,7 @@ class RegisteredUserController extends Controller
         $departmentsAvailable = $this->availableDepartments()->isNotEmpty();
 
         $request->merge([
-            'email_local' => self::normalizeEmailLocal((string) $request->input('email_local')),
+            'email'       => self::normalizeEmail((string) $request->input('email')),
             'username'    => mb_strtolower(trim((string) $request->input('username'))),
             'employee_id' => User::normalizeEmployeeId((string) $request->input('employee_id')),
         ]);
@@ -218,7 +205,7 @@ class RegisteredUserController extends Controller
             'gender'        => ['required', Rule::in(User::GENDERS)],
             'date_of_birth' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01'],
             'phone_number'  => ['required', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{6,30}$/'],
-            'email_local'   => self::emailLocalRules(),
+            'email'         => self::emailRules(),
             'username'      => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9][a-z0-9._-]{2,49}$/', 'unique:users,username'],
             'department_id' => $departmentsAvailable
                 ? ['required', 'integer', Rule::exists('departments', 'id')->where('is_active', true)]
@@ -238,8 +225,7 @@ class RegisteredUserController extends Controller
             'department_id.exists'   => 'ផ្នែកដែលបានជ្រើសរើសមិនមានក្នុងប្រព័ន្ធទេ',
         ]) + self::passwordMessages());
 
-        // Build the complete address on the server with the fixed domain.
-        $email = self::buildEmail($validated['email_local']);
+        $email = $validated['email'];
 
         $username = $validated['username'];
 
