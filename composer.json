@@ -51,7 +51,9 @@
             "@php artisan test"
         ],
         "vercel": [
-            "@php artisan optimize"
+            "@php artisan config:cache",
+            "@php artisan route:cache",
+            "@php artisan event:cache"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
