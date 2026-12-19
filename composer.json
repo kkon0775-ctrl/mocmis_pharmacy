@@ -51,10 +51,7 @@
             "@php artisan test"
         ],
         "vercel": [
-            "@php scripts/vercel-cache.php",
-            "@php artisan config:cache",
-            "@php artisan route:cache",
-            "@php artisan event:cache"
+            "@php scripts/vercel-cache.php"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
